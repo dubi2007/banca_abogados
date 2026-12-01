@@ -240,7 +240,7 @@ export default function WebmailMessageReader({
                 {selectedMessage.attachments.map((att, idx) => (
                   <a
                     key={`${att.filename}-${idx}`}
-                    href={`data:${att.contentType};base64,${att.contentBase64}`}
+                    href={`data:application/octet-stream;base64,${att.contentBase64}`}
                     download={att.filename}
                     className="inline-flex items-center gap-2 border border-line bg-parchment px-3 py-1.5 text-xs text-ink hover:border-gold-dark hover:text-gold-dark"
                   >
@@ -308,7 +308,7 @@ export default function WebmailMessageReader({
                   {msgItem.attachments.map((att, aIdx) => (
                     <a
                       key={`${att.filename}-${aIdx}`}
-                      href={`data:${att.contentType};base64,${att.contentBase64}`}
+                      href={`data:application/octet-stream;base64,${att.contentBase64}`}
                       download={att.filename}
                       className="inline-flex items-center gap-2 border border-line bg-parchment px-3 py-1.5 text-xs text-ink hover:border-gold-dark hover:text-gold-dark"
                     >

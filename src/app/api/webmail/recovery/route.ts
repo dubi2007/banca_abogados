@@ -1,4 +1,3 @@
-import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
 import {
@@ -23,6 +22,8 @@ import {
   verifyWebmailEnrollmentCode,
   WebmailRecoveryProviderError,
 } from '../../../../utils/webmailRecovery';
+
+import { readBoundedJson } from '../../../../utils/webmailInput';
 
 export const runtime = 'nodejs';
 export const maxDuration = 45;
@@ -51,11 +52,10 @@ function validPassword(value: unknown, min: number, max: number): value is strin
     !/[\r\n\0]/.test(value);
 }
 
-async function verifyEnrollmentPassword(mailbox: string, password: string, cPanelOrigin: string) {
+async function verifyEnrollmentPassword(mailbox: string, password: string) {
   const hosts = resolveDefaultMailHosts();
-  const tlsServerName = isIP(hosts.imapHost) ? new URL(cPanelOrigin).hostname : hosts.imapHost;
   try {
-    await verifyImapLogin({ email: mailbox, password, ...hosts }, { tlsServerName });
+    await verifyImapLogin({ email: mailbox, password, ...hosts });
     return true;
   } catch (error) {
     if (error instanceof Error && /^NO(?: |$)/.test(error.message)) return false;
@@ -69,18 +69,8 @@ export async function POST(request: Request) {
     return json({ error: 'invalid' }, 415);
   }
 
-  if (Number(request.headers.get('content-length')) > 8192) return json({ error: 'invalid' }, 413);
-  const raw = await request.text().catch(() => '');
-  if (Buffer.byteLength(raw) > 8192) return json({ error: 'invalid' }, 413);
-  let body: Record<string, unknown>;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: 'invalid' }, 400);
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return json({ error: 'invalid' }, 400);
-  }
+  const { data: body, status } = await readBoundedJson(request, 8192);
+  if (!body) return json({ error: 'invalid' }, status);
 
   const config = getWebmailRecoveryConfig();
   if (!config) return json({ error: 'unavailable' }, 503);
@@ -139,7 +129,7 @@ export async function POST(request: Request) {
         return json({ error: 'current_password' }, 403);
       }
       if (!await allowRecoveryEnrollment(config, sessionMailbox)) return json({ error: 'throttled' }, 429);
-      if (!await verifyEnrollmentPassword(sessionMailbox, body.password, config.cPanel)) {
+      if (!await verifyEnrollmentPassword(sessionMailbox, body.password)) {
         return json({ error: 'current_password' }, 403);
       }
       const challenge = createRecoveryChallenge();
@@ -153,7 +143,7 @@ export async function POST(request: Request) {
     if (!proof || !await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token, false)) {
       return json({ error: 'code' }, 400);
     }
-    if (!await verifyEnrollmentPassword(sessionMailbox, session.password, config.cPanel)) {
+    if (!await verifyEnrollmentPassword(sessionMailbox, session.password)) {
       return json({ error: 'current_password' }, 403);
     }
     if (!await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token)) {

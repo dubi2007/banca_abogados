@@ -67,11 +67,58 @@ export function extractEmailList(raw: string, excludeEmail?: string): string[] {
   return result;
 }
 
+const mailHtmlTags = new Set((
+  'a abbr b blockquote br caption code dd div dl dt em h1 h2 h3 h4 h5 h6 hr i li ol p pre s small span strong sub sup table tbody td th thead tr u ul'
+).split(' '));
+const ignoredMailTags = new Set('script style template noscript iframe object embed head'.split(' '));
+
+export function safeEmailLink(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function sanitizeEmailHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript:/gi, '');
+  if (typeof document === 'undefined') return escapeHtml(html);
+  // Keep the source inert, and rebuild only known HTML elements. Never insert source nodes.
+  const input = document.createElement('template');
+  input.innerHTML = html;
+  const output = document.createElement('div');
+  const appendSafe = (node: Node, target: HTMLElement, depth: number) => {
+    if (depth > 80) return;
+    if (node.nodeType === 3) {
+      target.append(document.createTextNode(node.textContent || ''));
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const source = node as Element;
+    const tag = source.localName;
+    if (source.namespaceURI !== 'http://www.w3.org/1999/xhtml' || ignoredMailTags.has(tag)) return;
+    const element = mailHtmlTags.has(tag) ? document.createElement(tag) : target;
+    if (element !== target) {
+      if (tag === 'a') {
+        const href = safeEmailLink(source.getAttribute('href') ?? '');
+        if (href) {
+          element.setAttribute('href', href);
+          element.setAttribute('target', '_blank');
+          element.setAttribute('rel', 'noopener noreferrer');
+        }
+      }
+      if (tag === 'td' || tag === 'th') {
+        for (const attr of ['colspan', 'rowspan']) {
+          const value = source.getAttribute(attr);
+          if (value && /^[1-9][0-9]?$/.test(value)) element.setAttribute(attr, value);
+        }
+      }
+      target.append(element);
+    }
+    for (const child of source.childNodes) appendSafe(child, element, depth + 1);
+  };
+  for (const child of input.content.childNodes) appendSafe(child, output, 0);
+  return output.innerHTML;
 }
 
 export function escapeHtml(text: string): string {
@@ -83,11 +130,11 @@ export function escapeHtml(text: string): string {
 
 export function htmlToPlainText(html: string): string {
   if (typeof window === 'undefined') return html.replace(/<[^>]+>/g, '');
-  const tmp = document.createElement('div');
+  const tmp = document.createElement('template');
   tmp.innerHTML = html
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>|<\/div>|<\/li>/gi, '\n');
-  return (tmp.textContent || tmp.innerText || '').trim();
+  return (tmp.content.textContent || '').trim();
 }
 
 export function getFolderLabel(folder: ImapFolder, english: boolean): string {

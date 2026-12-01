@@ -18,7 +18,8 @@ pnpm-debug.log*
 
 # environment variables
 .env
-.env.production
+.env.*
+!.env.example
 
 # local admin tool
 scripts/
@@ -28,3 +29,6 @@ scripts/
 
 # jetbrains setting folder
 .idea/
+
+# TypeScript incremental build metadata
+*.tsbuildinfo
