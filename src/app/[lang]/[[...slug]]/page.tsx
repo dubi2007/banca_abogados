@@ -267,49 +267,82 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
 
 function OfficeList({ language }: { language: Language }) {
   const data = sedes[language];
+  const english = language === 'en';
+  const contactHref = '/' + language + '/contactenos#consulta';
 
   return (
-    <>
-      <PageHero title={data.title} subtitle={data.subtitle} image="/images/estudio/sala-conferencias.webp" />
-      <div className="site-container py-10 sm:py-14">
-        <div className="grid gap-5 sm:grid-cols-2">
-          {data.items.map(({ city, address, phone, email, mapUrl, image }) => {
-            const directions = new URL(mapUrl);
-            directions.pathname = '/maps/search/';
+    <PracticeMotion key="offices">
+      <header className="on-dark relative isolate overflow-hidden bg-ink-deep text-white">
+        <div data-area-animate="hero-image" className="absolute inset-0" aria-hidden="true">
+          <Image src="/images/estudio/sala-conferencias.webp" alt="" fill priority sizes="100vw" className="object-cover object-center" />
+        </div>
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/95 via-black/65 to-black/25 md:bg-linear-to-r md:from-black/90 md:via-black/65 md:to-black/25" />
+        <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col items-start justify-end py-10 sm:py-14">
+          <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.17em] text-gold uppercase">
+            <span aria-hidden="true" className="w-10 border-t border-gold" />
+            {english ? 'Where to find us' : 'Dónde encontrarnos'}
+          </p>
+          <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">{data.title}</h1>
+          <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">{data.subtitle}</p>
+          <div data-area-animate="hero-action" className="mt-5">
+            <a data-area-action="down" href="#office-locations" className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold text-sm font-semibold text-white hover:text-gold">
+              {english ? 'See locations' : 'Ver ubicaciones'}
+              <ArrowDown aria-hidden="true" size={16} strokeWidth={1.5} />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <section aria-labelledby="office-locations" className="site-container py-12 sm:py-16">
+        <div data-area-animate="section" className="mb-8 max-w-2xl">
+          <h2 id="office-locations" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Locations and contact details' : 'Ubicaciones y contacto'}</h2>
+          <p className="mt-3 text-base leading-relaxed">{english ? 'Contact either office to arrange a visit or consultation.' : 'Comuníquese con la sede de su preferencia para coordinar una visita o consulta.'}</p>
+        </div>
+        <div className="grid gap-8 md:grid-cols-2 xl:gap-14">
+          {data.items.map(({ city, country, address, phone, email }, index) => {
+            const directions = new URL('https://www.google.com/maps/dir/');
             directions.searchParams.set('api', '1');
-            directions.searchParams.set('query', address);
+            directions.searchParams.set('destination', address);
             return (
-              <article className="card-surface flex flex-col overflow-hidden" key={city}>
-                {image && (
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-line">
-                    <Image
-                      src={image}
-                      alt={city}
-                      fill
-                      sizes="(min-width: 640px) 48vw, 100vw"
-                      className="object-cover object-center"
-                    />
+              <article key={city} data-area-animate="result" data-area-slot={index} className="flex min-w-0 flex-col border-t border-gold-dark/55 pt-6 pb-2">
+                <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-gold-dark uppercase">
+                  <MapPin aria-hidden="true" size={16} strokeWidth={1.6} />
+                  {country}
+                </p>
+                <h3 className="mt-3 text-[clamp(1.9rem,4vw,3rem)] leading-tight">{city}</h3>
+                <address className="mt-4 flex flex-1 flex-col gap-4 text-base leading-relaxed not-italic text-ink-muted">
+                  <p className="max-w-md text-ink">{address}</p>
+                  <div className="grid gap-y-3 border-t border-line pt-4 sm:grid-cols-2 sm:gap-x-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink">{english ? 'Phone' : 'Teléfono'}</p>
+                      <a className="text-link mt-0.5" href={'tel:' + phone.replace(/[^+\d]/g, '')}>{phone}</a>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink">{english ? 'Email' : 'Correo'}</p>
+                      <a className="text-link mt-0.5 max-w-full [overflow-wrap:anywhere]" href={'mailto:' + email}>{email}</a>
+                    </div>
                   </div>
-                )}
-                <div className="flex flex-1 flex-col items-start p-5 sm:p-7">
-                  <MapPin aria-hidden="true" size={24} className="mb-4 text-gold-dark" />
-                  <h2 className="text-2xl leading-snug">{city}</h2>
-                  <address className="mt-3 mb-4 space-y-2 text-sm not-italic">
-                    <p>{address}</p>
-                    <p><a className="hover:underline" href={`tel:${phone.replace(/[^+\d]/g, '')}`}>{phone}</a></p>
-                    <p><a className="hover:underline [overflow-wrap:anywhere]" href={`mailto:${email}`}>{email}</a></p>
-                  </address>
-                  <a className="text-link mt-auto" href={directions.href}>
-                    {language === 'en' ? 'View on map' : 'Ver en el mapa'}
-                    <ArrowUpRight aria-hidden="true" size={18} />
-                  </a>
-                </div>
+                </address>
+                <a data-area-action="map" className="mt-5 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md border border-line bg-parchment px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-gold-dark hover:text-gold-dark" href={directions.href}>
+                  {english ? 'Get directions' : 'Cómo llegar'}
+                  <ArrowUpRight aria-hidden="true" size={17} strokeWidth={1.5} />
+                </a>
               </article>
             );
           })}
         </div>
-      </div>
-    </>
+      </section>
+
+      <section className="border-y border-line bg-parchment">
+        <div data-area-animate="section" className="site-container flex flex-wrap items-center justify-between gap-5 py-8">
+          <h2 className="text-2xl leading-tight">{english ? 'Would you like to arrange a consultation?' : '¿Desea coordinar una consulta?'}</h2>
+          <Link data-area-action="consult" href={contactHref} className="inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white">
+            {english ? 'Contact the firm' : 'Contactar al estudio'}
+            <ArrowRight aria-hidden="true" size={17} strokeWidth={1.5} />
+          </Link>
+        </div>
+      </section>
+    </PracticeMotion>
   );
 }
 
