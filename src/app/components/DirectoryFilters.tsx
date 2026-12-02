@@ -1,92 +1,129 @@
 'use client';
 
-import { ArrowUpRight, UserRound } from 'lucide-react';
+import { ArrowUpRight, Search, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import type directory from '../../data/directorio.json';
 import type { Language } from '../../utils/i18n';
 
+const emptyFilters = { category: 'todos', area: 'todos', location: 'todos', name: '' };
+
 function normalizeName(name: string) {
   return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+function initialsFor(name: string) {
+  const words = name.trim().split(/\s+/);
+  return words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2);
+}
+
 export default function DirectoryFilters({ data, lang }: { data: typeof directory; lang: Language }) {
-  const [filters, setFilters] = useState({ category: 'todos', area: 'todos', location: 'todos', name: '' });
+  const [filters, setFilters] = useState(emptyFilters);
   const english = lang === 'en';
   const selects = [
     { key: 'category', label: english ? 'Category' : 'Categoría', options: data.filters.categories },
     { key: 'area', label: english ? 'Practice area' : 'Área de práctica', options: data.filters.areas },
     { key: 'location', label: english ? 'Location' : 'Sede', options: data.filters.locations },
   ] as const;
-  const nameTerms = normalizeName(filters.name).trim().split(/\s+/);
-  const members = data.members.filter((member) => {
-    const memberName = normalizeName(member.name);
-    return selects.every(({ key }) => filters[key] === 'todos' || member[key] === filters[key])
-      && nameTerms.every((term) => memberName.includes(term));
-  });
+  const terms = normalizeName(filters.name).trim().split(/\s+/);
+  const active = filters.name !== '' || selects.some(({ key }) => filters[key] !== 'todos');
+  const members = data.members.filter((member) =>
+    selects.every(({ key }) => filters[key] === 'todos' || member[key] === filters[key]) &&
+    terms.every((term) => normalizeName(member.name).includes(term)),
+  );
+  const count = english
+    ? (members.length === 1 ? 'profile' : 'profiles')
+    : (members.length === 1 ? 'perfil' : 'perfiles');
+  const field = 'min-h-11 min-w-0 w-full rounded-md border border-line bg-paper px-3 py-2 text-base font-normal text-ink';
+  const clearLabel = english ? 'Clear filters' : 'Limpiar filtros';
 
   return (
-    <div className="site-container py-10 sm:py-14">
-      <div role="search" aria-label={english ? 'Directory filters' : 'Filtros del directorio'} className="mb-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {selects.map(({ key, label, options }) => (
-          <label key={key} className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
-            {label}
-            <select
-              className="form-field rounded-lg border bg-paper px-3 font-normal"
-              value={filters[key]}
-              onChange={(event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }))}
-            >
-              {options.map((option) => <option value={option.id} key={option.id}>{option[lang]}</option>)}
-            </select>
+    <section aria-labelledby="directory-team" className="site-container py-12 sm:py-16">
+      <div data-area-animate="section" className="mb-6">
+        <h2 id="directory-team" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Team directory' : 'Directorio de profesionales'}</h2>
+      </div>
+      <div data-area-animate="section" className="rounded-xl border border-line bg-parchment p-4 sm:p-6">
+        <div role="search" aria-label={english ? 'Directory filters' : 'Filtros del directorio'} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_1fr]">
+          <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
+            {english ? 'Name' : 'Nombre'}
+            <span className="relative">
+              <Search size={17} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gold-dark" />
+              <input
+                type="search"
+                aria-controls="directory-results"
+                className={field + ' pl-9'}
+                placeholder={english ? 'Find by name' : 'Buscar por nombre'}
+                value={filters.name}
+                onChange={(event) => setFilters((previous) => ({ ...previous, name: event.target.value }))}
+              />
+            </span>
           </label>
-        ))}
-        <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
-          {english ? 'Name' : 'Nombre'}
-          <input
-            type="search"
-            className="form-field rounded-lg border bg-paper px-3 font-normal"
-            value={filters.name}
-            onChange={(event) => setFilters((previous) => ({ ...previous, name: event.target.value }))}
-          />
-        </label>
+          {selects.map(({ key, label, options }) => (
+            <label key={key} className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
+              {label}
+              <select
+                aria-controls="directory-results"
+                className={field}
+                value={filters[key]}
+                onChange={(event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }))}
+              >
+                {options.map((option) => <option value={option.id} key={option.id}>{option[lang]}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+        <p role="status" aria-atomic="true" className="text-sm text-ink-muted">{members.length} {count}</p>
+        {active && (
+          <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold-dark hover:text-ink hover:underline">
+            <X aria-hidden="true" size={16} strokeWidth={1.5} />
+            {clearLabel}
+          </button>
+        )}
       </div>
 
       {members.length === 0 ? (
-        <p role="status" className="card-surface p-6">
-          {english ? 'No profiles match these filters.' : 'No encontramos perfiles que coincidan con estos filtros.'}
+        <p id="directory-results" data-area-animate="section" className="border-l-2 border-gold bg-parchment p-5 text-ink">
+          {english ? 'No matching profiles. Try a different name or clear the filters.' : 'No encontramos perfiles. Pruebe con otro nombre o limpie los filtros.'}
         </p>
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {members.map((member) => (
-            <li key={member.id} className="min-w-0">
-              <Link
-                href={`/${lang}/directorio/${member.id}`}
-                className="card-surface group block h-full overflow-hidden transition-colors hover:border-gold-dark focus-visible:border-gold-dark"
-              >
-                <div className="relative aspect-[4/4.35] overflow-hidden bg-parchment">
-                  {member.image ? (
-                    <Image src={member.image} alt="" fill sizes="(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw" className="object-cover object-top" />
-                  ) : (
-                    <div className="absolute inset-0 grid place-items-center text-gold-dark">
-                      <UserRound aria-hidden="true" size={56} strokeWidth={1} />
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-start justify-between gap-3 border-t border-line p-4 sm:p-5">
-                  <div className="min-w-0">
-                    <h2 className="text-xl leading-snug [overflow-wrap:anywhere] sm:text-2xl">{member.name}</h2>
-                    <p className="mt-2 text-sm">{member.role[lang]}</p>
+        <ul id="directory-results" className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+          {members.map((member, index) => {
+            const area = data.filters.areas.find(({ id }) => id === member.area)?.[lang];
+            const location = data.filters.locations.find(({ id }) => id === member.location)?.[lang];
+            return (
+              <li key={member.id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0">
+                <Link
+                  href={'/' + lang + '/directorio/' + member.id}
+                  className="group grid h-full grid-cols-[minmax(4.5rem,5.75rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border border-line bg-paper p-3 transition-colors hover:border-gold-dark focus-visible:border-gold-dark sm:grid-cols-[minmax(5.75rem,8rem)_minmax(0,1fr)] sm:gap-5 sm:p-4 xl:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)]"
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-parchment">
+                    {member.image ? (
+                      <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 144px, (min-width: 640px) 128px, 92px" className="rounded-none object-cover object-top" />
+                    ) : (
+                      <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                        <span className="grid size-12 place-items-center rounded-full border border-gold-dark/30 font-serif text-lg text-gold-dark sm:size-16 sm:text-xl">{initialsFor(member.name)}</span>
+                      </div>
+                    )}
                   </div>
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-parchment text-gold-dark transition-colors group-hover:bg-gold-dark group-hover:text-white group-focus-visible:bg-gold-dark group-focus-visible:text-white">
-                    <ArrowUpRight aria-hidden="true" size={19} />
-                  </span>
-                </div>
-              </Link>
-            </li>
-          ))}
+                  <div className="min-w-0">
+                    <p className="text-[0.7rem] font-semibold leading-relaxed tracking-[0.08em] text-gold-dark uppercase">{member.role[lang]}</p>
+                    <h3 className="mt-1.5 text-lg leading-tight text-ink capitalize [overflow-wrap:anywhere] sm:text-2xl">{member.name.toLocaleLowerCase(lang)}</h3>
+                    {(area || location) && <p className="mt-2 text-sm leading-relaxed text-ink-muted">{[area, location].filter(Boolean).join(' · ')}</p>}
+                    <span className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-gold-dark group-hover:underline">
+                      {english ? 'View profile' : 'Ver perfil'}
+                      <ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

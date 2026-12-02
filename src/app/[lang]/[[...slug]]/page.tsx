@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
@@ -16,6 +16,7 @@ import DirectoryFilters from '../../components/DirectoryFilters';
 import NewsTabs from '../../components/NewsTabs';
 import ContactForm from '../../components/ContactForm';
 import PageHero from '../../components/PageHero';
+import PracticeMotion from '../../components/PracticeMotion';
 import ServiceIcon from '../../components/ServiceIcon';
 import type { Language } from '../../../utils/i18n';
 import HomePage from './HomePage';
@@ -56,10 +57,31 @@ export default async function RoutePage({ params }: Props) {
     }
 
     return (
-      <>
-        <PageHero title={t['nav.directory']} subtitle={t['header.subtitle.directory']} image="/images/estudio/despacho-ejecutivo.webp" />
+      <PracticeMotion key="directory">
+        <header className="on-dark relative isolate overflow-hidden bg-ink-deep text-white">
+          <div data-area-animate="hero-image" aria-hidden="true" className="absolute inset-0">
+            <Image src="/images/estudio/despacho-ejecutivo.webp" alt="" fill priority sizes="100vw" className="object-cover object-[60%_center] md:object-center" />
+          </div>
+          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-black/30 sm:bg-linear-to-r sm:from-black/90 sm:via-black/65 sm:to-black/15" />
+          <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col items-start justify-end py-10 sm:py-14">
+            <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
+              <span aria-hidden="true" className="w-10 border-t border-gold" />
+              {language === 'en' ? 'The firm' : 'El estudio'}
+            </p>
+            <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.7rem,6.5vw,5rem)] leading-[1.04] text-white">
+              {language === 'en' ? 'Our team' : 'Nuestro equipo'}
+            </h1>
+            <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">{t['header.subtitle.directory']}</p>
+            <div data-area-animate="hero-action" className="mt-5">
+              <a data-area-action="down" href="#directory-team" className="inline-flex min-h-11 items-center gap-3 border-b border-gold text-sm font-semibold text-white hover:text-gold">
+                {language === 'en' ? 'Explore the directory' : 'Explorar el directorio'}
+                <ArrowDown aria-hidden="true" size={16} strokeWidth={1.5} />
+              </a>
+            </div>
+          </div>
+        </header>
         <DirectoryFilters data={directory} lang={language} />
-      </>
+      </PracticeMotion>
     );
   }
 
@@ -81,38 +103,63 @@ export default async function RoutePage({ params }: Props) {
 
 function MemberProfile({ member, language }: { member: (typeof directory.members)[number]; language: Language }) {
   const english = language === 'en';
+  const area = directory.filters.areas.find(({ id }) => id === member.area)?.[language];
+  const location = directory.filters.locations.find(({ id }) => id === member.location)?.[language];
+  const names = member.name.trim().split(/\s+/);
+  const initials = names.length > 1 ? names[0][0] + names[names.length - 1][0] : names[0].slice(0, 2);
+  const directoryHref = '/' + language + '/directorio';
+  const contactHref = '/' + language + '/contactenos#consulta';
 
   return (
-    <div className="site-container pt-2 pb-12 sm:pb-16">
-      <Link href={`/${language}/directorio`} className="text-link mb-4 rounded-lg border border-line px-3 hover:border-gold-dark">
-        <ArrowLeft aria-hidden="true" size={18} />
-        {english ? 'Back to directory' : 'Volver al directorio'}
-      </Link>
-      <div className={`card-surface grid gap-7 p-5 sm:p-8${member.image ? ' sm:grid-cols-[minmax(0,16rem)_1fr] sm:items-center' : ''}`}>
-        {member.image && (
-          <Image
-            src={member.image}
-            alt={member.name}
-            width={1280}
-            height={1728}
-            sizes="(min-width: 640px) 256px, (min-width: 400px) 288px, 75vw"
-            className="w-full max-w-72"
-            priority
-          />
-        )}
-        <div className="min-w-0">
-          <h1 className="section-heading [overflow-wrap:anywhere]">{member.name}</h1>
-          <p className="mt-3 font-medium text-gold-dark">{member.role[language]}</p>
-          {member.email && (
-            <a className="text-link mt-3 [overflow-wrap:anywhere]" href={`mailto:${member.email}`}>{member.email}</a>
-          )}
+    <PracticeMotion key={member.id}>
+      <header className="border-b border-line bg-parchment">
+        <div className="site-container py-6 sm:py-9">
+          <Link href={directoryHref} className="text-link" data-area-action="back">
+            <ArrowLeft aria-hidden="true" size={17} strokeWidth={1.5} />
+            {english ? 'Back to the directory' : 'Volver al directorio'}
+          </Link>
+          <div className="grid items-center gap-8 py-8 md:grid-cols-[minmax(0,1fr)_minmax(13rem,20rem)] lg:gap-14 lg:py-12">
+            <div className="min-w-0">
+              <p data-area-animate="hero-title" className="text-xs font-semibold tracking-[0.16em] text-gold-dark uppercase">
+                {member.role[language]}
+              </p>
+              <h1 data-area-animate="hero-title" className="mt-4 max-w-[22ch] text-[clamp(2.4rem,5.2vw,4.35rem)] leading-[1.08] capitalize [overflow-wrap:anywhere]">
+                {member.name.toLocaleLowerCase(language)}
+              </h1>
+              {(area || location) && (
+                <p data-area-animate="hero-copy" className="mt-4 text-base leading-relaxed text-ink-muted sm:text-lg">
+                  {[area, location].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              <div data-area-animate="hero-action" className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Link data-area-action="consult" className="inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white" href={contactHref}>
+                  {english ? 'Request a consultation' : 'Agendar una consulta'}
+                  <ArrowRight aria-hidden="true" size={17} strokeWidth={1.5} />
+                </Link>
+                {member.email && (
+                  <a className="text-link max-w-full [overflow-wrap:anywhere]" href={'mailto:' + member.email}>{member.email}</a>
+                )}
+              </div>
+            </div>
+            <div data-area-animate="hero-copy" className="relative aspect-[4/5] w-full max-w-[20rem] overflow-hidden rounded-xl border border-line bg-paper">
+              {member.image ? (
+                <Image src={member.image} alt="" fill priority sizes="(min-width: 768px) 320px, (min-width: 400px) 320px, 90vw" className="rounded-none object-cover object-top" />
+              ) : (
+                <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                  <span className="grid size-28 place-items-center rounded-full border border-gold-dark/35 font-serif text-4xl text-gold-dark">{initials}</span>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-      <section className="mt-8 max-w-3xl">
-        <h2 className="section-heading">{english ? 'Experience' : 'Experiencia'}</h2>
-        <p className="mt-4 leading-relaxed whitespace-pre-line">{member.experience[language]}</p>
+      </header>
+      <section aria-labelledby="member-experience" className="site-container py-12 sm:py-16">
+        <div data-area-animate="section" className="max-w-3xl border-t border-line pt-6">
+          <h2 id="member-experience" className="section-heading">{english ? 'Professional experience' : 'Experiencia profesional'}</h2>
+          <p className="mt-5 text-base leading-relaxed whitespace-pre-line sm:text-lg">{member.experience[language]}</p>
+        </div>
       </section>
-    </div>
+    </PracticeMotion>
   );
 }
 
