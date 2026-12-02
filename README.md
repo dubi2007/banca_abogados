@@ -18,3 +18,21 @@ Copia `.env.example` a `.env.local` para desarrollo. En el hosting, configura la
 - **Contacto:** la ruta `/api/contact` reenvía al formulario configurado en `CONTACT_FORM_ENDPOINT` o al Formspree existente. Es independiente de IMAP, SMTP y recuperación.
 - **Recuperación:** configura todas las variables de cPanel, Redis y Resend indicadas en el ejemplo. Resend necesita un dominio/remitente autorizado. Esta función cambia contraseñas; valídala primero con un buzón de pruebas.
 - **Antes de desplegar:** comprueba que el entorno permita conexiones salientes hacia los puertos IMAP y SMTP. Prueba iniciar sesión, guardar un borrador, enviar a un buzón de pruebas, comprobar su recepción y verificar la copia de Enviados. Que SMTP acepte un correo no garantiza que aparezca en la bandeja del destinatario.
+
+## Si un correo externo demora en llegar
+
+El webmail consulta por IMAP si hay cambios aproximadamente cada 5 segundos mientras
+la pestaña está visible, sin solapar actualizaciones en segundo plano. También consulta
+al volver a la pestaña. La hora de sincronización indica cuándo leyó el buzón, no
+cuándo el servidor aceptó el mensaje.
+
+1. Envía un mensaje a un buzón de pruebas desde Gmail u otro proveedor y anota hora,
+   asunto único y destinatario.
+2. En **cPanel → Track Delivery**, busca por destinatario y revisa hora, estado y detalle.
+   Si aún no aparece, pide al proveedor que compruebe los registros SMTP entrantes.
+3. Si cPanel confirma entrega local, compara la recepción en Roundcube y en el webmail
+   del sitio. Si Roundcube lo ve y el sitio no, revisa la carpeta y el error de
+   sincronización. Si ambos lo reciben tarde, investiga MX, enrutamiento y cola/reintentos
+   del servidor de correo, no el código del sitio.
+4. No cambies el MX ni las reglas de filtrado sin confirmar el proveedor y el motivo de
+   la demora. La prueba SMTP desde el propio buzón no mide la recepción desde Gmail.

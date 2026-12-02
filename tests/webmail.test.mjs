@@ -4,10 +4,10 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import {
   parseRecipientList, parseWebmailOutgoing, parseWebmailUid, isWebmailFolder,
-  readBoundedJson, WEBMAIL_MAX_ATTACHMENT_BYTES,
+  readBoundedJson, WEBMAIL_MAX_ATTACHMENT_BYTES, isMailboxRevision,
 } from '../src/utils/webmailInput.ts';
 import {
-  encryptWebmailSession, decryptWebmailSession, sendSmtpEmail, WEBMAIL_SESSION_TTL,
+  encryptWebmailSession, decryptWebmailSession, sendSmtpEmail, WEBMAIL_SESSION_TTL, parseMailboxRevision,
 } from '../src/utils/webmail.ts';
 
 const creds = {
@@ -89,4 +89,15 @@ test('SMTP never sends credentials if the configured server does not offer START
   t.after(() => server.close());
   await assert.rejects(sendSmtpEmail({ ...creds, smtpPort: server.address().port }, outbound), /no ofrece STARTTLS/);
   assert.match(transcript, /^EHLO [^\r\n]+\r\n$/);
+});
+
+test('mailbox revision detects newly delivered mail even when counts do not change', () => {
+  const old = parseMailboxRevision('* STATUS "INBOX" (MESSAGES 9 UNSEEN 2 UIDNEXT 98 UIDVALIDITY 17)\r\nA0008 OK Status\r\n');
+  const now = parseMailboxRevision('* STATUS "INBOX" (UIDNEXT 99 UIDVALIDITY 17 UNSEEN 2 MESSAGES 9)\r\n');
+  assert.equal(old, '17.98.9.2');
+  assert.equal(now, '17.99.9.2');
+  assert.ok(isMailboxRevision(old));
+  assert.notEqual(old, now);
+  assert.equal(parseMailboxRevision('* STATUS INBOX (MESSAGES 9 UNSEEN 2)\r\n'), undefined);
+  assert.equal(isMailboxRevision('abc'), false);
 });

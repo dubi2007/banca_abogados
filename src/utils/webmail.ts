@@ -617,19 +617,40 @@ export async function diagnoseDomainEmailDns(email: string): Promise<DnsMailDiag
   }
 }
 
+export function parseMailboxRevision(status: string): string | undefined {
+  const values = status.match(/^\* STATUS .+ \(([^\r\n]*)\)\r?$/im)?.[1];
+  if (!values) return;
+  const parts = ['UIDVALIDITY', 'UIDNEXT', 'MESSAGES', 'UNSEEN'].map(
+    (key) => values.match(new RegExp(`(?:^| )${key} ([0-9]{1,10})(?: |$)`, 'i'))?.[1],
+  );
+  if (parts.some((value) => value === undefined) || parts[0] === '0' || parts[1] === '0') return;
+  return parts.join('.');
+}
+
 export async function fetchImapMailboxState(
   creds: WebmailCredentials,
   requestedFolder = 'INBOX',
   limit = 50,
   includeAllFolderCounts = false,
+  knownRevision?: string,
 ): Promise<{
   folders: ImapFolder[];
   activeFolder: string;
   total: number;
   unseen: number;
   messages: ImapMessageSummary[];
+  revision?: string;
+  unchanged?: true;
 }> {
   return withImap(creds, async (imap) => {
+    const requestedStatus = await imap
+      .command(`STATUS ${escapeImapString(requestedFolder)} (UIDVALIDITY UIDNEXT MESSAGES UNSEEN)`)
+      .catch(() => '');
+    const revision = parseMailboxRevision(requestedStatus);
+    if (!includeAllFolderCounts && revision && revision === knownRevision) {
+      return { folders: [], activeFolder: requestedFolder, total: 0, unseen: 0, messages: [], revision, unchanged: true };
+    }
+
     const listResp = await imap.command('LIST "" "*"');
     const folders: ImapFolder[] = [];
     const seenPaths = new Set<string>();
@@ -680,9 +701,9 @@ export async function fetchImapMailboxState(
         folder.unseen = unsMatch ? parseInt(unsMatch[1], 10) : 0;
       }
     } else {
-      const st = await imap
-        .command(`STATUS ${escapeImapString(activeFolder)} (MESSAGES UNSEEN)`)
-        .catch(() => '');
+      const st = requestedStatus && activeFolder.toLowerCase() === requestedFolder.toLowerCase()
+        ? requestedStatus
+        : await imap.command(`STATUS ${escapeImapString(activeFolder)} (MESSAGES UNSEEN)`).catch(() => '');
       const msgMatch = st.match(/MESSAGES (\d+)/i);
       const unsMatch = st.match(/UNSEEN (\d+)/i);
       const activeMeta = folders.find((f) => f.path === activeFolder);
@@ -692,7 +713,7 @@ export async function fetchImapMailboxState(
       }
     }
 
-    const selectResp = await imap.command(`SELECT ${escapeImapString(activeFolder)}`);
+    const selectResp = await imap.command(`EXAMINE ${escapeImapString(activeFolder)}`);
     const existsMatch = selectResp.match(/\* (\d+) EXISTS/i);
     const activeFolderMeta = folders.find((f) => f.path === activeFolder);
     const total = existsMatch
@@ -700,8 +721,9 @@ export async function fetchImapMailboxState(
       : (activeFolderMeta?.total ?? 0);
     const unseen = activeFolderMeta?.unseen ?? 0;
 
+    const activeRevision = activeFolder.toLowerCase() === requestedFolder.toLowerCase() ? revision : undefined;
     if (total === 0) {
-      return { folders, activeFolder, total: 0, unseen: 0, messages: [] };
+      return { folders, activeFolder, total: 0, unseen: 0, messages: [], revision: activeRevision };
     }
 
     const startSeq = Math.max(1, total - limit + 1);
@@ -719,7 +741,8 @@ export async function fetchImapMailboxState(
       const body = headMatch[2];
 
       const uidMatch = body.match(/UID (\d+)/i);
-      const uid = uidMatch ? parseInt(uidMatch[1], 10) : seq;
+      if (!uidMatch) continue;
+      const uid = parseInt(uidMatch[1], 10);
 
       const flagsMatch = body.match(/FLAGS \(([^)]*)\)/i);
       const flagsStr = flagsMatch ? flagsMatch[1] : '';
@@ -772,6 +795,7 @@ export async function fetchImapMailboxState(
       total,
       unseen,
       messages,
+      revision: activeRevision,
     };
   });
 }

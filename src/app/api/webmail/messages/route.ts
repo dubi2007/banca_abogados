@@ -11,7 +11,7 @@ import {
   WEBMAIL_COOKIE,
 } from '../../../../utils/webmail';
 
-import { isSameSiteJson, isWebmailFolder, parseWebmailUid, readBoundedJson } from '../../../../utils/webmailInput';
+import { isMailboxRevision, isSameSiteJson, isWebmailFolder, parseWebmailUid, readBoundedJson } from '../../../../utils/webmailInput';
 
 async function getSessionCreds() {
   const cookieStore = await cookies();
@@ -40,8 +40,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ message, thread });
     }
 
-    const state = await fetchImapMailboxState(creds, folder, 50);
-    return NextResponse.json(state);
+    const revision = searchParams.get('revision');
+    const state = await fetchImapMailboxState(creds, folder, 50, false, isMailboxRevision(revision) ? revision : undefined);
+    return NextResponse.json(state, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     const message = 'Error consultando servidor IMAP';
     return NextResponse.json({ error: message }, { status: 502 });

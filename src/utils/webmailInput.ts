@@ -112,3 +112,7 @@ export function parseWebmailOutgoing(body: Record<string, unknown>) {
       htmlBody, inReplyTo, attachments },
   };
 }
+
+export function isMailboxRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9]{1,10}(\.[0-9]{1,10}){3}$/.test(value);
+}
