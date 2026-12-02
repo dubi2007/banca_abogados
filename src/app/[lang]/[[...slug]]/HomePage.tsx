@@ -5,7 +5,6 @@ import about from '../../../data/about.json';
 import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
-import PracticeAreaLink from '../../components/PracticeAreaLink';
 
 type Props = {
   lang: Language;
@@ -48,66 +47,76 @@ export default function HomePage({ lang, t }: Props) {
         </div>
       </section>
 
-      <section aria-labelledby="home-practice-areas" className="site-container py-12 sm:py-16">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-1">
+      <section aria-labelledby="home-facilities" className="border-b border-line bg-parchment py-14 sm:py-20">
+        <div className="site-container">
+          <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <div>
+              <h2 id="home-facilities" className="section-heading">{facilities.title}</h2>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed sm:text-base">{facilities.subtitle}</p>
+            </div>
+            <Link className="text-link" href={`/${lang}/nosotros`}>
+              {english ? 'Explore the firm' : 'Conocer más del estudio'}
+              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
+            </Link>
+          </header>
+          <ul className="grid gap-x-10 xl:grid-cols-2">
+            {facilities.items.map(({ src, title, caption }) => (
+              <li key={src} className="min-w-0 border-t border-line py-6 xl:py-7">
+                <figure className="grid gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:items-center">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-line [clip-path:polygon(0_0,100%_0,100%_94%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,91%_100%,0_100%)]">
+                    <Image
+                      src={src}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1280px) 310px, (min-width: 640px) 48vw, 100vw"
+                      className="rounded-none object-cover object-center"
+                    />
+                  </div>
+                  <figcaption className="pb-1 sm:py-3">
+                    <h3 className="font-serif text-xl leading-snug text-ink sm:text-2xl">{title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed">{caption}</p>
+                  </figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="home-practice-areas" className="site-container py-14 sm:py-20">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
           <h2 id="home-practice-areas" className="section-heading">{t['home.areas.title']}</h2>
           <Link className="text-link" href={`/${lang}/areas`}>
             {t['home.areas.viewAll']}
             <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
           </Link>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:gap-5">
-          {home.practice_areas[lang].map(({ link, title, desc, icon }) => (
-            <li key={link} className="min-w-0">
-              <PracticeAreaLink href={`/${lang}${link}`} title={title} description={desc} icon={icon} />
+        <ul className="grid border-b border-line lg:grid-cols-2 lg:gap-x-12">
+          {home.practice_areas[lang].map(({ link, title, desc }) => (
+            <li key={link} className="min-w-0 border-t border-line">
+              <Link href={`/${lang}${link}`} className="group grid h-full grid-cols-[minmax(0,1fr)_auto] items-start gap-4 py-5 transition-colors hover:text-ink sm:gap-6">
+                <div>
+                  <h3 className="font-serif text-xl leading-snug text-ink group-hover:underline group-hover:decoration-gold-dark group-hover:underline-offset-4 sm:text-2xl">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed">{desc}</p>
+                </div>
+                <ArrowRight aria-hidden="true" size={18} strokeWidth={1.5} className="mt-1 text-gold-dark" />
+              </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-labelledby="home-facilities" className="border-y border-line bg-parchment py-12 sm:py-16">
+      <section aria-labelledby="home-commitment" className="border-y border-line bg-parchment py-14 sm:py-16">
         <div className="site-container">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-            <div>
-              <h2 id="home-facilities" className="section-heading">{facilities.title}</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed sm:text-base">{facilities.subtitle}</p>
-            </div>
-            <Link className="text-link" href={`/${lang}/nosotros`}>
-              {english ? 'Explore the firm' : 'Conocer más del estudio'}
-              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
-            </Link>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {facilities.items.map(({ src, title, caption }) => (
-              <figure key={src} className="card-surface flex flex-col overflow-hidden">
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-line">
-                  <Image
-                    src={src}
-                    alt={title}
-                    fill
-                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 48vw, 100vw"
-                    className="object-cover object-center"
-                  />
-                </div>
-                <figcaption className="border-t border-line p-4 sm:p-5">
-                  <h3 className="text-lg leading-snug text-ink">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed">{caption}</p>
-                </figcaption>
-              </figure>
+          <h2 id="home-commitment" className="section-heading">{commitment.title}</h2>
+          <ul className="mt-7 grid gap-x-10 md:grid-cols-3">
+            {commitment.items.map(({ title, desc }) => (
+              <li key={title} className="border-t border-gold-dark/35 py-5 sm:py-6">
+                <h3 className="font-serif text-xl leading-snug text-ink">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed">{desc}</p>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="home-commitment" className="site-container py-12 sm:py-16">
-        <h2 id="home-commitment" className="section-heading">{commitment.title}</h2>
-        <div className="mt-7 grid gap-6 md:grid-cols-3 lg:gap-10">
-          {commitment.items.map(({ title, desc }) => (
-            <article key={title} className="card-surface border-t-gold-dark p-5 sm:p-6">
-              <h3 className="text-xl leading-snug">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed">{desc}</p>
-            </article>
-          ))}
+          </ul>
         </div>
       </section>
     </>
