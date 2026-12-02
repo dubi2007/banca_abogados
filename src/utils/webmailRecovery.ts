@@ -348,6 +348,8 @@ function cPanelStatus(response: CPanelResponse | null) {
 
 export async function checkCPanelEmailAccess(config: RecoveryConfig) {
   try {
+    const { host } = new URL(config.cPanel);
+    console.info('Webmail recovery cPanel read-only target', host);
     const response = await requestJson<CPanelResponse>(
       'cPanel', `${config.cPanel}/execute/Email/get_default_email_quota`, config.cPanelAuth, undefined, 3000,
     );
