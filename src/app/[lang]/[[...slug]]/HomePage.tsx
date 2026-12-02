@@ -6,6 +6,8 @@ import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
 
+const featuredOfficePhotos = ["sala-directorio","sala-conferencias","despacho-principal","despacho-ejecutivo"];
+
 type Props = {
   lang: Language;
   t: typeof translations;
@@ -15,6 +17,10 @@ export default function HomePage({ lang, t }: Props) {
   const english = lang === 'en';
   const commitment = home.commitment[lang];
   const facilities = about.instalaciones[lang];
+  const featuredFacilities = featuredOfficePhotos.flatMap((photo) => {
+    const facility = facilities.items.find(({ src }) => src === `/images/estudio/${photo}.webp`);
+    return facility ? [facility] : [];
+  });
 
   return (
     <>
@@ -57,21 +63,15 @@ export default function HomePage({ lang, t }: Props) {
 
       <section aria-labelledby="home-facilities" className="border-b border-line bg-parchment py-14 sm:py-20">
         <div className="site-container">
-          <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-            <div>
-              <h2 id="home-facilities" className="section-heading">{facilities.title}</h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed sm:text-base">{facilities.subtitle}</p>
-            </div>
-            <Link className="text-link" href={`/${lang}/nosotros`}>
-              {english ? 'Explore the firm' : 'Conocer más del estudio'}
-              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
-            </Link>
+          <header className="mb-8 max-w-[38rem]">
+            <h2 id="home-facilities" className="section-heading">{facilities.title}</h2>
+            <p className="mt-3 text-base leading-relaxed">{facilities.subtitle}</p>
           </header>
-          <ul className="grid gap-x-10 xl:grid-cols-2">
-            {facilities.items.map(({ src, title, caption }) => (
-              <li key={src} className="min-w-0 border-t border-line py-6 xl:py-7">
+          <ul className="grid border-b border-line xl:grid-cols-2 xl:gap-x-12">
+            {featuredFacilities.map(({ src, title, caption }) => (
+              <li key={src} className="min-w-0 border-t border-line py-5 sm:py-6">
                 <figure className="grid gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:items-center">
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-line [clip-path:polygon(0_0,100%_0,100%_94%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,91%_100%,0_100%)]">
+                  <div className="relative aspect-[3/2] w-full overflow-hidden bg-line [clip-path:polygon(0_0,100%_0,100%_94%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,92%_100%,0_100%)]">
                     <Image
                       src={src}
                       alt=""
@@ -82,12 +82,16 @@ export default function HomePage({ lang, t }: Props) {
                   </div>
                   <figcaption className="pb-1 sm:py-3">
                     <h3 className="font-serif text-xl leading-snug text-ink sm:text-2xl">{title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed">{caption}</p>
+                    <p className="mt-2 text-sm leading-relaxed sm:text-base">{caption}</p>
                   </figcaption>
                 </figure>
               </li>
             ))}
           </ul>
+          <Link className="text-link mt-4" href={`/${lang}/nosotros#about-facilities`}>
+            {english ? 'Explore the firm' : 'Conocer más del estudio'}
+            <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
+          </Link>
         </div>
       </section>
 
