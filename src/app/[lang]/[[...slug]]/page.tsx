@@ -191,7 +191,7 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
       </section>
       <section aria-labelledby="about-facilities" className="border-t border-line bg-parchment py-10 sm:py-14">
         <div className="site-container">
-          <h2 id="about-facilities" className="section-heading">{facilities.title}</h2>
+          <h2 id="about-facilities" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{facilities.title}</h2>
           <p className="mt-2 max-w-2xl leading-relaxed">{facilities.subtitle}</p>
           <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {facilities.items.map(({ src, title, caption }) => (
