@@ -80,7 +80,7 @@ export default function HomePage({ lang, t }: Props) {
                       className="rounded-none object-cover object-center"
                     />
                   </div>
-                  <figcaption className="pb-1 sm:py-3">
+                  <figcaption className="pb-1 sm:py-3 md:relative md:before:absolute md:before:inset-y-2 md:before:-left-5 md:before:w-px md:before:-skew-x-12 md:before:bg-gold-dark/35 lg:before:-left-8">
                     <h3 className="font-serif text-2xl leading-snug text-ink lg:text-3xl">{title}</h3>
                     <p className="mt-2 text-sm leading-relaxed sm:text-base">{caption}</p>
                   </figcaption>
