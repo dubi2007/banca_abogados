@@ -10,8 +10,11 @@ type RecoveryProof = { challenge: string; code: string };
 type RecoveryProvider = 'cPanel' | 'IMAP' | 'Resend' | 'Upstash';
 
 export class WebmailRecoveryProviderError extends Error {
-  constructor(provider: RecoveryProvider, detail: string, readonly status?: number) {
+  readonly status?: number;
+
+  constructor(provider: RecoveryProvider, detail: string, status?: number) {
     super(`${provider}: ${detail}${status === undefined ? '' : ` (HTTP ${status})`}`);
+    this.status = status;
   }
 }
 
@@ -99,9 +102,11 @@ async function requestJson<T>(
   authorization: string,
   body?: string | URLSearchParams,
   timeoutMs = 8000,
+  idempotencyKey?: string,
 ): Promise<T> {
   const headers = new Headers({ Authorization: authorization, Accept: 'application/json' });
   if (typeof body === 'string') headers.set('Content-Type', 'application/json');
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
 
   let response: Response;
   try {
@@ -178,16 +183,17 @@ export async function allowRecoveryEnrollment(config: RecoveryConfig, mailbox: s
 const issueChallenge = `
 local address = ARGV[2]
 if ARGV[1] == 'reset' then address = redis.call('HGET', KEYS[2], 'address') end
-if not address or redis.call('EXISTS', KEYS[3]) == 1 then return false end
-if not redis.call('SET', KEYS[4], '1', 'EX', 60, 'NX') then return false end
+if not address then return {'no_verified_address'} end
+if redis.call('EXISTS', KEYS[3]) == 1 then return {'change_in_progress'} end
+if not redis.call('SET', KEYS[4], '1', 'EX', 60, 'NX') then return {'cooldown'} end
 local sends = redis.call('INCR', KEYS[5])
 if sends == 1 then redis.call('EXPIRE', KEYS[5], 3600) end
-if sends > 5 then return false end
+if sends > 5 then return {'hourly_limit'} end
 local version = redis.call('HGET', KEYS[2], 'version') or ''
 redis.call('HSET', KEYS[1], 'address', address, 'digest', ARGV[3],
   'binding', ARGV[4], 'version', version, 'attempts', 0)
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
-return address
+return {'issued', address}
 `;
 
 export async function sendWebmailRecoveryCode(
@@ -200,14 +206,21 @@ export async function sendWebmailRecoveryCode(
   const purpose: RecoveryPurpose = enrollment ? 'enroll' : 'reset';
   const key = accountKey(config, mailbox);
   const code = String(randomInt(100_000_000)).padStart(8, '0');
-  const address = await redisCommand<string | null>(config, [
+  const [outcome, address] = await redisCommand<[string, string?]>(config, [
     'EVAL', issueChallenge, 5,
     `${key}:${purpose}:${challenge}`, `${key}:profile`, `${key}:changing-password`,
     `${key}:${purpose}:cooldown`, `${key}:${purpose}:sends`,
     purpose, enrollment?.address ?? '', digest(config, purpose, mailbox, challenge, code),
     enrollment ? digest(config, 'session', enrollment.session) : '', codeMinutes * 60,
   ]);
-  if (!address) return false;
+  if (outcome !== 'issued') {
+    if (!['no_verified_address', 'change_in_progress', 'cooldown', 'hourly_limit'].includes(outcome)) {
+      throw new WebmailRecoveryProviderError('Upstash', 'unexpected issue challenge result');
+    }
+    console.info('Webmail recovery code skipped', purpose, outcome);
+    return false;
+  }
+  if (!address) throw new WebmailRecoveryProviderError('Upstash', 'missing challenge address');
 
   const english = language === 'en';
   const action = purpose === 'enroll'
@@ -216,15 +229,25 @@ export async function sendWebmailRecoveryCode(
   const message = english
     ? `Your code to ${action} for ${mailbox} is ${code}.\n\nIt expires in ${codeMinutes} minutes.`
     : `Su código para ${action} de ${mailbox} es ${code}.\n\nVence en ${codeMinutes} minutos.`;
-  const response = await requestJson<{ id?: string }>(
-    'Resend', 'https://api.resend.com/emails', `Bearer ${config.resendKey}`, JSON.stringify({
-      from: config.from,
-      to: [address],
-      subject: english ? 'Faynshteyn Webmail verification code' : 'Código de verificación de Faynshteyn Webmail',
-      text: message,
-    }),
+  const payload = JSON.stringify({
+    from: config.from,
+    to: [address],
+    subject: english ? 'Faynshteyn Webmail verification code' : 'Código de verificación de Faynshteyn Webmail',
+    text: message,
+  });
+  const idempotencyKey = `webmail-recovery/${purpose}/${challenge}`;
+  const send = () => requestJson<{ id?: string }>(
+    'Resend', 'https://api.resend.com/emails', `Bearer ${config.resendKey}`,
+    payload, 8000, idempotencyKey,
   );
+  const response = await send().catch(async (error: unknown) => {
+    if (!(error instanceof WebmailRecoveryProviderError) ||
+        (error.status !== undefined && (error.status < 500 || error.status >= 600))) throw error;
+    console.info('Webmail recovery code retrying after transient Resend error', purpose);
+    return send();
+  });
   if (!response?.id) throw new WebmailRecoveryProviderError('Resend', 'message was not accepted');
+  console.info('Webmail recovery code accepted by Resend', purpose);
   return true;
 }
 
