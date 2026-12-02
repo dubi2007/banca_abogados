@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Language } from '../../utils/i18n';
 import PracticeAreaLink from './PracticeAreaLink';
@@ -14,6 +14,11 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
   const trackRef = useRef<HTMLUListElement>(null);
   const [hasPrevious, setHasPrevious] = useState(false);
   const [hasNext, setHasNext] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [autoRequested, setAutoRequested] = useState(true);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const [pointerOver, setPointerOver] = useState(false);
+  const [keyboardWithin, setKeyboardWithin] = useState(false);
   const english = lang === 'en';
 
   const measure = useCallback(() => {
@@ -29,38 +34,85 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(track);
-    return () => observer.disconnect();
+    const visibility = new IntersectionObserver(([entry]) => setInView(entry.intersectionRatio >= 0.3), { threshold: 0.3 });
+    visibility.observe(track);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotion = () => setReduceMotion(motion.matches);
+    updateMotion();
+    motion.addEventListener('change', updateMotion);
+    return () => {
+      observer.disconnect();
+      visibility.disconnect();
+      motion.removeEventListener('change', updateMotion);
+    };
   }, [items.length, measure]);
 
-  function move(direction: -1 | 1) {
+  const move = useCallback((direction: -1 | 1) => {
     const track = trackRef.current;
     const slide = track?.firstElementChild;
     if (!track || !slide) return;
     const step = slide.getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0);
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     track.scrollBy({ left: direction * step, behavior });
-  }
+  }, []);
+
+  const canRotate = items.length > 1 && (hasPrevious || hasNext) && !reduceMotion;
+
+  useEffect(() => {
+    if (!canRotate || !autoRequested || !inView || pointerOver || keyboardWithin) return;
+    const timer = window.setInterval(() => {
+      const track = trackRef.current;
+      if (!track || document.hidden) return;
+      if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 6) {
+        track.scrollTo({ left: 0, behavior: 'instant' });
+      } else {
+        move(1);
+      }
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [autoRequested, canRotate, inView, keyboardWithin, move, pointerOver]);
 
   const control = 'inline-grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition-colors hover:border-gold-dark hover:text-gold-dark disabled:opacity-35 disabled:hover:border-line disabled:hover:text-ink';
 
   return (
-    <section aria-labelledby="related-practice-heading" className="site-container py-12 sm:py-16">
+    <section
+      aria-labelledby="related-practice-heading"
+      className="site-container py-12 sm:py-16"
+      onMouseEnter={() => setPointerOver(true)}
+      onMouseLeave={() => setPointerOver(false)}
+      onFocusCapture={(event) => setKeyboardWithin(!event.target.closest('[data-carousel-toggle]'))}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardWithin(false);
+      }}
+    >
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <h2 id="related-practice-heading" className="section-heading">{english ? 'Related practice areas' : 'Áreas de práctica relacionadas'}</h2>
         {items.length > 1 && (
-          <div className="flex gap-2">
-            <button type="button" className={control} aria-label={english ? 'Previous related area' : 'Área relacionada anterior'} aria-controls="related-practice-track" disabled={!hasPrevious} onClick={() => move(-1)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {canRotate && (
+              <button
+                type="button"
+                data-carousel-toggle=""
+                aria-controls="related-practice-track"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink hover:text-gold-dark"
+                onClick={() => setAutoRequested((value) => !value)}
+              >
+                {autoRequested ? <Pause aria-hidden="true" size={16} /> : <Play aria-hidden="true" size={16} />}
+                {autoRequested ? (english ? 'Pause' : 'Pausar') : (english ? 'Play' : 'Reproducir')}
+              </button>
+            )}
+            <button type="button" className={control} aria-label={english ? 'Previous related area' : 'Área relacionada anterior'} aria-controls="related-practice-track" disabled={!hasPrevious} onClick={() => { setAutoRequested(false); move(-1); }}>
               <ArrowLeft aria-hidden="true" size={19} strokeWidth={1.5} />
             </button>
-            <button type="button" className={control} aria-label={english ? 'Next related area' : 'Siguiente área relacionada'} aria-controls="related-practice-track" disabled={!hasNext} onClick={() => move(1)}>
+            <button type="button" className={control} aria-label={english ? 'Next related area' : 'Siguiente área relacionada'} aria-controls="related-practice-track" disabled={!hasNext} onClick={() => { setAutoRequested(false); move(1); }}>
               <ArrowRight aria-hidden="true" size={19} strokeWidth={1.5} />
             </button>
           </div>
         )}
       </div>
-      <ul id="related-practice-track" ref={trackRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-px-1 gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
+      <ul id="related-practice-track" ref={trackRef} onScroll={measure} onTouchStart={() => setAutoRequested(false)} className="flex snap-x snap-mandatory scroll-px-1 gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
         {items.map(({ id, title, description }) => (
-          <li key={id} className="min-w-0 shrink-0 basis-[86%] snap-start border-t border-line pr-2 sm:basis-[calc((100%_-_1.5rem)/2)]">
+          <li key={id} className={'min-w-0 shrink-0 basis-[86%] snap-start border-t border-line pr-2 ' + (items.length === 2 ? 'sm:basis-2/3' : 'sm:basis-[calc((100%_-_1.5rem)/2)]')}>
             <PracticeAreaLink href={'/' + lang + '/areas/' + id} title={title} description={description} variant="editorial" />
           </li>
         ))}
