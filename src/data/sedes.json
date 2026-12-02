@@ -5,19 +5,21 @@
         "items": [
             {
                 "city": "Lima",
-                "address": "Calle Chinchón 886 , San Isidro , Lima",
+                "address": "Calle Chinchón 886, San Isidro, Lima",
                 "phone": "+51 1 612 3000",
                 "email": "levan@faynshteynjuridico.com",
                 "mapUrl": "https://maps.google.com",
-                "image": "/images/estudio/sala-directorio.webp"
+                "image": "/images/estudio/sala-directorio.webp",
+                "country": "Perú"
             },
             {
-                "city": "Estados Unidos",
+                "city": "Delray Beach",
                 "address": "16639 Chesapeake Bay Court, Delray Beach, Florida 33446",
                 "phone": "+1 561 402 9642",
                 "email": "levan@faynshteynjuridico.com",
                 "mapUrl": "https://maps.google.com",
-                "image": "/images/estudio/despacho-principal.webp"
+                "image": "/images/estudio/despacho-principal.webp",
+                "country": "Estados Unidos"
             }
         ]
     },
@@ -27,19 +29,21 @@
         "items": [
             {
                 "city": "Lima",
-                "address": "Calle Chinchón 886 , San Isidro , Lima",
+                "address": "Calle Chinchón 886, San Isidro, Lima",
                 "phone": "+51 1 612 3000",
                 "email": "levan@faynshteynjuridico.com",
                 "mapUrl": "https://maps.google.com",
-                "image": "/images/estudio/sala-directorio.webp"
+                "image": "/images/estudio/sala-directorio.webp",
+                "country": "Peru"
             },
             {
-                "city": "United States",
+                "city": "Delray Beach",
                 "address": "16639 Chesapeake Bay Court, Delray Beach, Florida 33446",
                 "phone": "+1 561 402 9642",
                 "email": "levan@faynshteynjuridico.com",
                 "mapUrl": "https://maps.google.com",
-                "image": "/images/estudio/despacho-principal.webp"
+                "image": "/images/estudio/despacho-principal.webp",
+                "country": "United States"
             }
         ]
     }

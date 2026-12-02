@@ -57,7 +57,7 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
   }
 
   return (
-    <form className="card-surface grid gap-5 p-6 sm:grid-cols-2 sm:p-8" onSubmit={submit}>
+    <form id="consulta" className="card-surface grid scroll-mt-[calc(var(--site-nav-height)+1rem)] gap-5 p-6 sm:grid-cols-2 sm:p-8" onSubmit={submit}>
       <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink" htmlFor="name">
         {labels.name}
         <input className="form-field font-normal" id="name" name="name" autoComplete="name" required maxLength={contactLimits.name} />
