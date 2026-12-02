@@ -19,8 +19,8 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
   const measure = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
-    setHasPrevious(track.scrollLeft > 2);
-    setHasNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 2);
+    setHasPrevious(track.scrollLeft > 6);
+    setHasNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 6);
   }, []);
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
           </div>
         )}
       </div>
-      <ul id="related-practice-track" ref={trackRef} onScroll={measure} className="flex snap-x snap-mandatory gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
+      <ul id="related-practice-track" ref={trackRef} onScroll={measure} className="flex snap-x snap-mandatory scroll-px-1 gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
         {items.map(({ id, title, description }) => (
           <li key={id} className="min-w-0 shrink-0 basis-[86%] snap-start border-t border-line pr-2 sm:basis-[calc((100%_-_1.5rem)/2)]">
             <PracticeAreaLink href={'/' + lang + '/areas/' + id} title={title} description={description} variant="editorial" />
