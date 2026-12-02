@@ -6,7 +6,7 @@ import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
 
-const featuredOfficePhotos = ["sala-directorio","sala-conferencias","despacho-principal","despacho-ejecutivo"];
+const featuredOfficePhotos = ['sala-directorio', 'despacho-principal'];
 
 type Props = {
   lang: Language;
@@ -67,21 +67,21 @@ export default function HomePage({ lang, t }: Props) {
             <h2 id="home-facilities" className="section-heading">{facilities.title}</h2>
             <p className="mt-3 text-base leading-relaxed">{facilities.subtitle}</p>
           </header>
-          <ul className="grid border-b border-line xl:grid-cols-2 xl:gap-x-12">
+          <ul className="grid border-b border-line">
             {featuredFacilities.map(({ src, title, caption }) => (
-              <li key={src} className="min-w-0 border-t border-line py-5 sm:py-6">
-                <figure className="grid gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] sm:items-center">
-                  <div className="relative aspect-[3/2] w-full overflow-hidden bg-line [clip-path:polygon(0_0,100%_0,100%_94%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,92%_100%,0_100%)]">
+              <li key={src} className="min-w-0 border-t border-line py-6 sm:py-8">
+                <figure className="grid gap-y-4 md:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] md:items-center md:gap-x-10 lg:gap-x-16">
+                  <div className="relative aspect-[3/2] w-full overflow-hidden rounded-xl bg-line lg:aspect-[16/9]">
                     <Image
                       src={src}
                       alt=""
                       fill
-                      sizes="(min-width: 1280px) 310px, (min-width: 640px) 48vw, 100vw"
+                      sizes="(min-width: 1280px) 660px, (min-width: 768px) 58vw, 100vw"
                       className="rounded-none object-cover object-center"
                     />
                   </div>
                   <figcaption className="pb-1 sm:py-3">
-                    <h3 className="font-serif text-xl leading-snug text-ink sm:text-2xl">{title}</h3>
+                    <h3 className="font-serif text-2xl leading-snug text-ink lg:text-3xl">{title}</h3>
                     <p className="mt-2 text-sm leading-relaxed sm:text-base">{caption}</p>
                   </figcaption>
                 </figure>
