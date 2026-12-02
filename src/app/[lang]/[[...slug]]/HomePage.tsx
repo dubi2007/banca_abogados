@@ -39,10 +39,18 @@ export default function HomePage({ lang, t }: Props) {
                 ? 'We advise companies and international clients on corporate matters, regulation and dispute resolution.'
                 : 'Asesoramos a empresas y clientes internacionales en asuntos corporativos, regulatorios y de resolución de controversias.'}
             </p>
-            <Link className="mt-6 inline-flex min-h-11 items-center gap-3 border-b border-gold text-sm font-medium text-white hover:text-gold" href={`/${lang}/nosotros`}>
-              {english ? 'About the firm' : 'Conozca el estudio'}
-              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
-            </Link>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <Link
+                href={`/${lang}/contactenos#consulta`}
+                className="inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+              >
+                {english ? 'Request a consultation' : 'Agendar una consulta'}
+                <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
+              </Link>
+              <Link className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white hover:text-gold" href={`/${lang}/nosotros`}>
+                {english ? 'About the firm' : 'Conozca el estudio'}
+              </Link>
+            </div>
           </div>
         </div>
       </section>
