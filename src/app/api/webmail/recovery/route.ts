@@ -13,6 +13,7 @@ import {
   checkCPanelEmailAccess,
   createRecoveryChallenge,
   getWebmailRecoveryConfig,
+  finishWebmailPasswordReset,
   logWebmailRecoveryError,
   recoveryEmail,
   recoveryMailbox,
@@ -52,7 +53,7 @@ function validPassword(value: unknown, min: number, max: number): value is strin
     !/[\r\n\0]/.test(value);
 }
 
-async function verifyEnrollmentPassword(mailbox: string, password: string) {
+async function verifyMailboxPassword(mailbox: string, password: string) {
   const hosts = resolveDefaultMailHosts();
   try {
     await verifyImapLogin({ email: mailbox, password, ...hosts });
@@ -105,14 +106,35 @@ export async function POST(request: Request) {
       const attempt = proof && await beginWebmailPasswordReset(config, mailbox, proof);
       if (!proof || !attempt) return json({ error: 'code' }, 400);
 
-      const result = await resetRecoveryMailboxPassword(config, mailbox, body.password);
-      if (result !== 'changed') {
+      let result: Awaited<ReturnType<typeof resetRecoveryMailboxPassword>> | 'unknown';
+      try {
+        result = await resetRecoveryMailboxPassword(config, mailbox, body.password);
+      } catch (error) {
+        // A lost response does not mean cPanel failed. Verify before asking the user to retry.
+        result = 'unknown';
+        logWebmailRecoveryError('Webmail recovery password change not acknowledged', error);
+      }
+      if (result === 'policy' || result === 'denied' || result === 'rejected') {
         if (result === 'denied') after(() => checkCPanelEmailAccess(config));
         await allowWebmailPasswordResetRetry(config, mailbox, proof.challenge, attempt);
-        return result === 'denied'
-          ? json({ error: 'password_change_denied' }, 502)
-          : json({ error: 'password_rejected' }, 422);
+        if (result === 'policy') return json({ error: 'password_rejected' }, 422);
+        if (result === 'denied') return json({ error: 'password_change_denied' }, 502);
+        logWebmailRecoveryError('Webmail recovery cPanel rejected change',
+          new WebmailRecoveryProviderError('cPanel', 'password operation returned status 0'));
+        return json({ error: 'password_service_rejected' }, 502);
       }
+
+      const canSignIn = await verifyMailboxPassword(mailbox, body.password).catch((error) => {
+        logWebmailRecoveryError('Webmail recovery changed password verification failed', error);
+        return false;
+      });
+      if (!canSignIn) {
+        // Do not reopen a proof after an uncertain write. Ask the user to try signing in.
+        return json({ error: 'password_change_unconfirmed' }, 502);
+      }
+      await finishWebmailPasswordReset(config, mailbox, proof.challenge, attempt).catch((error) =>
+        logWebmailRecoveryError('Webmail recovery challenge cleanup failed', error),
+      );
       if (sessionMailbox === mailbox) cookieStore.delete(WEBMAIL_COOKIE);
       return json({ ok: true });
     }
@@ -129,7 +151,7 @@ export async function POST(request: Request) {
         return json({ error: 'current_password' }, 403);
       }
       if (!await allowRecoveryEnrollment(config, sessionMailbox)) return json({ error: 'throttled' }, 429);
-      if (!await verifyEnrollmentPassword(sessionMailbox, body.password)) {
+      if (!await verifyMailboxPassword(sessionMailbox, body.password)) {
         return json({ error: 'current_password' }, 403);
       }
       const challenge = createRecoveryChallenge();
@@ -143,7 +165,7 @@ export async function POST(request: Request) {
     if (!proof || !await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token, false)) {
       return json({ error: 'code' }, 400);
     }
-    if (!await verifyEnrollmentPassword(sessionMailbox, session.password)) {
+    if (!await verifyMailboxPassword(sessionMailbox, session.password)) {
       return json({ error: 'current_password' }, 403);
     }
     if (!await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token)) {

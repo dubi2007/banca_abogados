@@ -7,7 +7,7 @@ import {
   readBoundedJson, WEBMAIL_MAX_ATTACHMENT_BYTES, isMailboxRevision,
 } from '../src/utils/webmailInput.ts';
 import {
-  encryptWebmailSession, decryptWebmailSession, sendSmtpEmail, WEBMAIL_SESSION_TTL, parseMailboxRevision,
+  encryptWebmailSession, decryptWebmailSession, sendSmtpEmail, WEBMAIL_SESSION_TTL, parseMailboxRevision, parseImapInternalDate, getThreadMessageIds,
 } from '../src/utils/webmail.ts';
 
 const creds = {
@@ -100,4 +100,54 @@ test('mailbox revision detects newly delivered mail even when counts do not chan
   assert.notEqual(old, now);
   assert.equal(parseMailboxRevision('* STATUS INBOX (MESSAGES 9 UNSEEN 2)\r\n'), undefined);
   assert.equal(isMailboxRevision('abc'), false);
+});
+
+test('mailbox receipt timestamps use the IMAP offset instead of the sender date', () => {
+  assert.equal(parseImapInternalDate('* 4 FETCH (UID 7 INTERNALDATE " 2-Dec-2026 05:10:01 -0500" )'), '2026-12-02T10:10:01.000Z');
+  assert.equal(parseImapInternalDate('Date: Wed, 2 Dec 2026 03:10:01 -0500'), undefined);
+});
+
+test('thread links follow message identifiers, not repeated subjects', () => {
+  const original = getThreadMessageIds({ 'message-id': '<First@example.com>', subject: 'test' });
+  const independent = getThreadMessageIds({ 'message-id': '<Other@example.com>', subject: 'test' });
+  const reply = getThreadMessageIds({ 'message-id': '<Reply@example.com>', 'in-reply-to': '<first@example.com>' });
+  assert.equal([...independent].some((id) => original.has(id)), false);
+  assert.equal([...reply].some((id) => original.has(id)), true);
+});
+
+test('password reset sends the full mailbox and password as multipart, not in the URL', async (t) => {
+  const { resetRecoveryMailboxPassword } = await import('../src/utils/webmailRecovery.ts');
+  const config = { cPanel: 'https://cpanel.example.org:2083', cPanelAuth: 'cpanel fixture:test-token' };
+  const mailbox = 'prueba@faynshteynjuridico.com';
+  const password = 'Regression+&% prueba!';
+  const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://cpanel.example.org:2083/execute/Email/passwd_pop');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'manual');
+    assert.equal(options.headers.get('authorization'), config.cPanelAuth);
+    assert.ok(options.body instanceof FormData);
+    assert.equal(options.body.get('email'), mailbox);
+    assert.equal(options.body.get('password'), password);
+    return Response.json({ result: { status: 1 } });
+  });
+  assert.equal(await resetRecoveryMailboxPassword(config, mailbox, password), 'changed');
+  await assert.rejects(resetRecoveryMailboxPassword(config, 'outside@example.com', password), /Unmanaged mailbox/);
+  assert.equal(mock.mock.callCount(), 1);
+});
+
+test('distinguishes cPanel policy, access, and unclassified failures', async (t) => {
+  const { resetRecoveryMailboxPassword } = await import('../src/utils/webmailRecovery.ts');
+  const config = { cPanel: 'https://cpanel.example.org:2083', cPanelAuth: 'cpanel fixture:test-token' };
+  const responses = [
+    Response.json({ status: 0, errors: ['Password is too weak'] }),
+    Response.json({ result: { status: 0, errors: ['Permission denied'] } }),
+    Response.json({ status: 0, errors: ['Mailbox unavailable'] }),
+    Response.json({ status: 1, result: { status: 0 } }),
+  ];
+  t.mock.method(globalThis, 'fetch', async () => responses.shift());
+  const reset = () => resetRecoveryMailboxPassword(config, 'prueba@faynshteynjuridico.com', 'local-test-password');
+  assert.equal(await reset(), 'policy');
+  assert.equal(await reset(), 'denied');
+  assert.equal(await reset(), 'rejected');
+  await assert.rejects(reset(), /unexpected API response/);
 });

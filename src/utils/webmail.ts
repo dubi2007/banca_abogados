@@ -57,6 +57,7 @@ export type ImapMessageDetail = {
   to: string;
   cc: string;
   date: string;
+  receivedAt?: string;
   messageId: string;
   html: string;
   text: string;
@@ -807,6 +808,37 @@ export function normalizeSubject(subject: string): string {
     .toLowerCase();
 }
 
+// INTERNALDATE is the mailbox timestamp, separate from the sender-controlled Date header.
+export function parseImapInternalDate(metadata: string): string | undefined {
+  const match = metadata.match(/(?:^| )INTERNALDATE "\s*(\d{1,2})-([A-Za-z]{3})-(\d{4}) (\d{2}:\d{2}:\d{2}) ([+-]\d{4})"/i);
+  if (!match) return;
+  const [, day, month, year, time, offset] = match;
+  const milliseconds = Date.parse(`${day} ${month} ${year} ${time} ${offset}`);
+  if (Number.isFinite(milliseconds)) return new Date(milliseconds).toISOString();
+}
+
+function splitFetchedMessage(response: string) {
+  const literal = /BODY\[\]\s+\{(\d+)\}\r\n/i.exec(response);
+  if (!literal) return;
+  // IMAP responses are represented in Latin-1, so string offsets equal literal byte offsets.
+  const start = literal.index + literal[0].length;
+  const end = start + Number(literal[1]);
+  if (end > response.length) return;
+  return {
+    mime: response.slice(start, end),
+    receivedAt: parseImapInternalDate(response.slice(0, literal.index) + ' ' + response.slice(end)),
+  };
+}
+
+const normalizedMessageId = (id: string) => id.toLowerCase();
+
+export function getThreadMessageIds(headers: Record<string, string>): Set<string> {
+  const ids = ['message-id', 'in-reply-to', 'references'].flatMap((name) =>
+    (headers[name] || '').match(/<[^<>\s@]+@[^<>\s@]+>/g) || [],
+  );
+  return new Set(ids.slice(0, 64).map(normalizedMessageId));
+}
+
 export async function fetchImapMessageDetail(
   creds: WebmailCredentials,
   folder: string,
@@ -814,29 +846,27 @@ export async function fetchImapMessageDetail(
 ): Promise<{ message: ImapMessageDetail; thread: ImapMessageDetail[] }> {
   return withImap(creds, async (imap) => {
     await imap.command(`SELECT ${escapeImapString(folder)}`);
-    const resp = await imap.command(`UID FETCH ${uid} (UID FLAGS BODY.PEEK[])`);
-    const literalMatch = resp.match(/BODY\[\] \{(\d+)\}\r\n([\s\S]*)/i);
-    if (!literalMatch) {
-      throw new Error('No se encontró el contenido del mensaje.');
-    }
-    const byteLen = parseInt(literalMatch[1], 10);
-    const rawMime = Buffer.from(literalMatch[2], 'latin1').subarray(0, byteLen).toString('latin1');
-    await imap.command(`UID STORE ${uid} +FLAGS (\\Seen)`).catch(() => null);
-    const mainMessage = parseRawMimeMessage(rawMime, uid);
+    const resp = await imap.command(`UID FETCH ${uid} (UID FLAGS INTERNALDATE BODY.PEEK[])`);
+    const fetched = splitFetchedMessage(resp);
+    if (!fetched) throw new Error('No se encontró el contenido del mensaje.');
+    await imap.command(`UID STORE ${uid} +FLAGS.SILENT (\\Seen)`).catch(() => null);
+    const mainMessage = parseRawMimeMessage(fetched.mime, uid);
     mainMessage.folder = folder;
-    mainMessage.isOutgoing = mainMessage.from.toLowerCase().includes(creds.email.toLowerCase());
+    mainMessage.receivedAt = fetched.receivedAt;
+    const fromAddress = (mainMessage.from.match(/<([^<>]+)>/)?.[1] ?? mainMessage.from).trim().toLowerCase();
+    mainMessage.isOutgoing = classifyFolder(folder, '') === 'sent' || fromAddress === creds.email.toLowerCase();
 
-    const baseSubject = normalizeSubject(mainMessage.subject);
-    if (!baseSubject || baseSubject === '(sin asunto)') {
-      return { message: mainMessage, thread: [mainMessage] };
-    }
+    const headerEnd = fetched.mime.search(/\r?\n\r?\n/);
+    const threadIds = getThreadMessageIds(parseHeaders(headerEnd < 0 ? fetched.mime : fetched.mime.slice(0, headerEnd)));
+    if (!threadIds.size) return { message: mainMessage, thread: [mainMessage] };
 
-    // Gather related messages from INBOX and Sent folder to build the full conversation thread
-    const threadMessages: ImapMessageDetail[] = [];
-    const seenMessageKeys = new Set<string>();
+    // Link conversations by Message-ID headers, not by subject, which can repeat.
+    const threadMessages: ImapMessageDetail[] = [mainMessage];
+    const seenMessageKeys = new Set([mainMessage.messageId ? normalizedMessageId(mainMessage.messageId) : `${folder}:${uid}`]);
     const foldersToScan = Array.from(new Set([folder, 'INBOX', 'INBOX.Sent', 'Sent']));
 
     for (const scanFolder of foldersToScan) {
+      if (threadMessages.length >= 9) break;
       try {
         const sel = await imap.command(`SELECT ${escapeImapString(scanFolder)}`);
         const exMatch = sel.match(/\* (\d+) EXISTS/i);
@@ -845,7 +875,7 @@ export async function fetchImapMessageDetail(
 
         const start = Math.max(1, count - 30 + 1);
         const hdrResp = await imap.command(
-          `FETCH ${start}:${count} (UID FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT MESSAGE-ID)])`,
+          `FETCH ${start}:${count} (UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES)])`,
         );
 
         const matchingUids: number[] = [];
@@ -864,34 +894,25 @@ export async function fetchImapMessageDetail(
           const len = parseInt(lit[1], 10);
           const hRaw = Buffer.from(lit[2], 'latin1').subarray(0, len).toString('utf8');
           const hdrs = parseHeaders(hRaw);
-          const subj = decodeMimeWords(hdrs['subject'] || '');
-          if (normalizeSubject(subj) === baseSubject) {
+          if ([...getThreadMessageIds(hdrs)].some((id) => threadIds.has(id))) {
             matchingUids.push(candidateUid);
           }
         }
 
-        for (const mUid of matchingUids) {
-          if (scanFolder === folder && mUid === uid) {
-            const key = mainMessage.messageId || `${scanFolder}:${mUid}`;
-            if (!seenMessageKeys.has(key)) {
-              seenMessageKeys.add(key);
-              threadMessages.push(mainMessage);
-            }
-            continue;
-          }
+        for (const mUid of matchingUids.reverse()) {
+          if (threadMessages.length >= 9) break;
+          if (scanFolder === folder && mUid === uid) continue;
           const fullResp = await imap
-            .command(`UID FETCH ${mUid} (UID FLAGS BODY.PEEK[])`)
+            .command(`UID FETCH ${mUid} (UID FLAGS INTERNALDATE BODY.PEEK[])`)
             .catch(() => '');
-          const fLit = fullResp.match(/BODY\[\] \{(\d+)\}\r\n([\s\S]*)/i);
-          if (!fLit) continue;
-          const fLen = parseInt(fLit[1], 10);
-          const fMime = Buffer.from(fLit[2], 'latin1').subarray(0, fLen).toString('latin1');
-          const parsed = parseRawMimeMessage(fMime, mUid);
+          const item = splitFetchedMessage(fullResp);
+          if (!item) continue;
+          const parsed = parseRawMimeMessage(item.mime, mUid);
           parsed.folder = scanFolder;
-          parsed.isOutgoing =
-            /sent|enviados/i.test(scanFolder) ||
-            parsed.from.toLowerCase().includes(creds.email.toLowerCase());
-          const key = parsed.messageId || `${scanFolder}:${mUid}`;
+          parsed.receivedAt = item.receivedAt;
+          const address = (parsed.from.match(/<([^<>]+)>/)?.[1] ?? parsed.from).trim().toLowerCase();
+          parsed.isOutgoing = classifyFolder(scanFolder, '') === 'sent' || address === creds.email.toLowerCase();
+          const key = parsed.messageId ? normalizedMessageId(parsed.messageId) : `${scanFolder}:${mUid}`;
           if (!seenMessageKeys.has(key)) {
             seenMessageKeys.add(key);
             threadMessages.push(parsed);
@@ -902,10 +923,6 @@ export async function fetchImapMessageDetail(
       }
     }
 
-    if (threadMessages.length === 0) {
-      threadMessages.push(mainMessage);
-    }
-
     threadMessages.sort((a, b) => {
       const ta = new Date(a.date).getTime() || 0;
       const tb = new Date(b.date).getTime() || 0;
@@ -913,7 +930,7 @@ export async function fetchImapMessageDetail(
     });
 
     return {
-      message: threadMessages[threadMessages.length - 1] || mainMessage,
+      message: mainMessage,
       thread: threadMessages,
     };
   });

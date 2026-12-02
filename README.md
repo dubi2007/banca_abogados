@@ -36,3 +36,14 @@ cuándo el servidor aceptó el mensaje.
    del servidor de correo, no el código del sitio.
 4. No cambies el MX ni las reglas de filtrado sin confirmar el proveedor y el motivo de
    la demora. La prueba SMTP desde el propio buzón no mide la recepción desde Gmail.
+
+### Antes de habilitar el cambio de contraseña por recuperación
+
+Comprueba que el origen HTTPS de cPanel acepte UAPI y que el usuario del token
+administre el buzón. El cambio usa `Email/passwd_pop` con la dirección completa;
+la contraseña va solo en el cuerpo HTTPS. No habilites registros de cuerpos de
+petición en el proveedor. Prueba con un buzón de laboratorio: solicitar el código,
+cambiar la contraseña y entrar de nuevo. Si cPanel devuelve éxito pero IMAP no
+acepta la nueva contraseña, el sitio no marca la operación como confirmada.
+Si cPanel devuelve 401/403, revisa el usuario, token y permisos de correo desde
+el hosting. No compartas el token, la contraseña ni el código de recuperación.

@@ -221,8 +221,14 @@ export default function WebmailMessageReader({
             )}
             {selectedMessage.date && (
               <p>
-                <span className="font-semibold text-ink">{english ? 'Date:' : 'Fecha:'}</span>{' '}
+                <span className="font-semibold text-ink">{english ? 'Sender date:' : 'Fecha del remitente:'}</span>{' '}
                 {formatFullDate(selectedMessage.date, lang)}
+              </p>
+            )}
+            {!selectedMessage.isOutgoing && selectedMessage.receivedAt && (
+              <p>
+                <span className="font-semibold text-ink">{english ? 'Received in mailbox:' : 'Recibido en el buzón:'}</span>{' '}
+                <time dateTime={selectedMessage.receivedAt}>{formatFullDate(selectedMessage.receivedAt, lang)}</time>
               </p>
             )}
           </div>
