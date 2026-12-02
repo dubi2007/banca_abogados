@@ -10,8 +10,11 @@ type RecoveryProof = { challenge: string; code: string };
 type RecoveryProvider = 'cPanel' | 'IMAP' | 'Resend' | 'Upstash';
 
 export class WebmailRecoveryProviderError extends Error {
-  constructor(provider: RecoveryProvider, detail: string, readonly status?: number) {
+  readonly status?: number;
+
+  constructor(provider: RecoveryProvider, detail: string, status?: number) {
     super(`${provider}: ${detail}${status === undefined ? '' : ` (HTTP ${status})`}`);
+    this.status = status;
   }
 }
 
@@ -97,7 +100,7 @@ async function requestJson<T>(
   provider: RecoveryProvider,
   url: string,
   authorization: string,
-  body?: string | URLSearchParams,
+  body?: string | FormData,
   timeoutMs = 8000,
 ): Promise<T> {
   const headers = new Headers({ Authorization: authorization, Accept: 'application/json' });
@@ -244,7 +247,7 @@ if ARGV[1] == 'enroll' then
   redis.call('HSET', KEYS[2], 'address', saved[3])
   redis.call('DEL', KEYS[1])
 else
-  redis.call('SET', KEYS[3], ARGV[4], 'EX', 30)
+  redis.call('SET', KEYS[3], ARGV[4], 'EX', 60)
 end
 redis.call('HSET', KEYS[2], 'version', ARGV[4])
 return 1
@@ -310,7 +313,27 @@ export async function allowWebmailPasswordResetRetry(
   ]);
 }
 
-type CPanelResponse = { status?: number; result?: { status?: number } };
+// On completion invalidate the successful proof and release only its own lock.
+const finalizePasswordReset = `
+if redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1], KEYS[2])
+return 1
+`;
+
+export async function finishWebmailPasswordReset(
+  config: RecoveryConfig, mailbox: string, challenge: string, attempt: string,
+) {
+  const key = accountKey(config, mailbox);
+  await redisCommand<number>(config, [
+    'EVAL', finalizePasswordReset, 2, `${key}:reset:${challenge}`, `${key}:changing-password`, attempt,
+  ], 3000);
+}
+
+type CPanelResponse = {
+  status?: number;
+  errors?: unknown;
+  result?: { status?: number; errors?: unknown };
+};
 
 function cPanelStatus(response: CPanelResponse | null) {
   const direct = response?.status;
@@ -323,10 +346,20 @@ function cPanelStatus(response: CPanelResponse | null) {
   return status;
 }
 
+function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejected' {
+  const errors = response.result?.errors ?? response.errors;
+  const messages = (Array.isArray(errors) ? errors : [errors])
+    .filter((entry): entry is string => typeof entry === 'string');
+  // These messages can contain personal data, so use them only to classify, never display or log them.
+  if (messages.some((message) => /(?:permission denied|access denied|not authorized|not permitted|not allowed to (?:modify|change)|feature .*disabled|receive mail .*disabled)/i.test(message))) return 'denied';
+  if (messages.some((message) => /(?:password strength|password is too (?:weak|short|long)|stronger password|password (?:does not|doesn't) meet|minimum password|password must)/i.test(message))) return 'policy';
+  return 'rejected';
+}
+
 export async function checkCPanelEmailAccess(config: RecoveryConfig) {
   try {
     const response = await requestJson<CPanelResponse>(
-      'cPanel', `${config.cPanel}/execute/Email/get_default_email_quota`, config.cPanelAuth, undefined, 3000,
+      'cPanel', `${config.cPanel}/execute/Email/list_pops?skip_main=1`, config.cPanelAuth, undefined, 3000,
     );
     if (cPanelStatus(response) === 1) {
       console.info('Webmail recovery cPanel read-only email request succeeded');
@@ -342,13 +375,15 @@ export async function resetRecoveryMailboxPassword(
   config: RecoveryConfig,
   mailbox: string,
   password: string,
-): Promise<'changed' | 'rejected' | 'denied'> {
+): Promise<'changed' | 'policy' | 'rejected' | 'denied'> {
   if (recoveryMailbox(mailbox) !== mailbox) throw new Error('Unmanaged mailbox');
-  const [mailboxName] = mailbox.split('@');
-  const form = new URLSearchParams({ email: mailboxName, domain: corporateDomain, password });
+  // UAPI accepts multipart POST. Keep the password out of the URL and use the full mailbox address.
+  const form = new FormData();
+  form.set('email', mailbox);
+  form.set('password', password);
   let response: CPanelResponse;
   try {
-    response = await requestJson<typeof response>(
+    response = await requestJson<CPanelResponse>(
       'cPanel', `${config.cPanel}/execute/Email/passwd_pop`, config.cPanelAuth, form,
     );
   } catch (error) {
@@ -358,5 +393,5 @@ export async function resetRecoveryMailboxPassword(
     logWebmailRecoveryError('Webmail recovery password change denied', error);
     return 'denied';
   }
-  return cPanelStatus(response) === 1 ? 'changed' : 'rejected';
+  return cPanelStatus(response) === 1 ? 'changed' : cPanelRejection(response);
 }

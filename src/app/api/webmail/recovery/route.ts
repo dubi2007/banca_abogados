@@ -1,4 +1,3 @@
-import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
 import {
@@ -14,6 +13,7 @@ import {
   checkCPanelEmailAccess,
   createRecoveryChallenge,
   getWebmailRecoveryConfig,
+  finishWebmailPasswordReset,
   logWebmailRecoveryError,
   recoveryEmail,
   recoveryMailbox,
@@ -23,6 +23,8 @@ import {
   verifyWebmailEnrollmentCode,
   WebmailRecoveryProviderError,
 } from '../../../../utils/webmailRecovery';
+
+import { readBoundedJson } from '../../../../utils/webmailInput';
 
 export const runtime = 'nodejs';
 export const maxDuration = 45;
@@ -51,11 +53,10 @@ function validPassword(value: unknown, min: number, max: number): value is strin
     !/[\r\n\0]/.test(value);
 }
 
-async function verifyEnrollmentPassword(mailbox: string, password: string, cPanelOrigin: string) {
+async function verifyMailboxPassword(mailbox: string, password: string) {
   const hosts = resolveDefaultMailHosts();
-  const tlsServerName = isIP(hosts.imapHost) ? new URL(cPanelOrigin).hostname : hosts.imapHost;
   try {
-    await verifyImapLogin({ email: mailbox, password, ...hosts }, { tlsServerName });
+    await verifyImapLogin({ email: mailbox, password, ...hosts });
     return true;
   } catch (error) {
     if (error instanceof Error && /^NO(?: |$)/.test(error.message)) return false;
@@ -69,18 +70,8 @@ export async function POST(request: Request) {
     return json({ error: 'invalid' }, 415);
   }
 
-  if (Number(request.headers.get('content-length')) > 8192) return json({ error: 'invalid' }, 413);
-  const raw = await request.text().catch(() => '');
-  if (Buffer.byteLength(raw) > 8192) return json({ error: 'invalid' }, 413);
-  let body: Record<string, unknown>;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return json({ error: 'invalid' }, 400);
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return json({ error: 'invalid' }, 400);
-  }
+  const { data: body, status } = await readBoundedJson(request, 8192);
+  if (!body) return json({ error: 'invalid' }, status);
 
   const config = getWebmailRecoveryConfig();
   if (!config) return json({ error: 'unavailable' }, 503);
@@ -115,14 +106,35 @@ export async function POST(request: Request) {
       const attempt = proof && await beginWebmailPasswordReset(config, mailbox, proof);
       if (!proof || !attempt) return json({ error: 'code' }, 400);
 
-      const result = await resetRecoveryMailboxPassword(config, mailbox, body.password);
-      if (result !== 'changed') {
+      let result: Awaited<ReturnType<typeof resetRecoveryMailboxPassword>> | 'unknown';
+      try {
+        result = await resetRecoveryMailboxPassword(config, mailbox, body.password);
+      } catch (error) {
+        // A lost response does not mean cPanel failed. Verify before asking the user to retry.
+        result = 'unknown';
+        logWebmailRecoveryError('Webmail recovery password change not acknowledged', error);
+      }
+      if (result === 'policy' || result === 'denied' || result === 'rejected') {
         if (result === 'denied') after(() => checkCPanelEmailAccess(config));
         await allowWebmailPasswordResetRetry(config, mailbox, proof.challenge, attempt);
-        return result === 'denied'
-          ? json({ error: 'password_change_denied' }, 502)
-          : json({ error: 'password_rejected' }, 422);
+        if (result === 'policy') return json({ error: 'password_rejected' }, 422);
+        if (result === 'denied') return json({ error: 'password_change_denied' }, 502);
+        logWebmailRecoveryError('Webmail recovery cPanel rejected change',
+          new WebmailRecoveryProviderError('cPanel', 'password operation returned status 0'));
+        return json({ error: 'password_service_rejected' }, 502);
       }
+
+      const canSignIn = await verifyMailboxPassword(mailbox, body.password).catch((error) => {
+        logWebmailRecoveryError('Webmail recovery changed password verification failed', error);
+        return false;
+      });
+      if (!canSignIn) {
+        // Do not reopen a proof after an uncertain write. Ask the user to try signing in.
+        return json({ error: 'password_change_unconfirmed' }, 502);
+      }
+      await finishWebmailPasswordReset(config, mailbox, proof.challenge, attempt).catch((error) =>
+        logWebmailRecoveryError('Webmail recovery challenge cleanup failed', error),
+      );
       if (sessionMailbox === mailbox) cookieStore.delete(WEBMAIL_COOKIE);
       return json({ ok: true });
     }
@@ -139,7 +151,7 @@ export async function POST(request: Request) {
         return json({ error: 'current_password' }, 403);
       }
       if (!await allowRecoveryEnrollment(config, sessionMailbox)) return json({ error: 'throttled' }, 429);
-      if (!await verifyEnrollmentPassword(sessionMailbox, body.password, config.cPanel)) {
+      if (!await verifyMailboxPassword(sessionMailbox, body.password)) {
         return json({ error: 'current_password' }, 403);
       }
       const challenge = createRecoveryChallenge();
@@ -153,7 +165,7 @@ export async function POST(request: Request) {
     if (!proof || !await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token, false)) {
       return json({ error: 'code' }, 400);
     }
-    if (!await verifyEnrollmentPassword(sessionMailbox, session.password, config.cPanel)) {
+    if (!await verifyMailboxPassword(sessionMailbox, session.password)) {
       return json({ error: 'current_password' }, 403);
     }
     if (!await verifyWebmailEnrollmentCode(config, sessionMailbox, proof, token)) {

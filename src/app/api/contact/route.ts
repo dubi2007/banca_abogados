@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { contactLimits, contactServices } from '../../../utils/contact';
+import { isSameSiteJson, readBoundedJson } from '../../../utils/webmailInput';
 
 const formEndpoint =
   process.env.CONTACT_FORM_ENDPOINT ?? 'https://formspree.io/f/mgorbywq';
@@ -10,13 +11,9 @@ function requiredText(value: unknown, maxLength: number) {
 }
 
 export async function POST(request: Request) {
-  const body: unknown = await request.json().catch(() => null);
-
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
-  }
-
-  const fields = body as Record<string, unknown>;
+  if (!isSameSiteJson(request)) return NextResponse.json({ error: 'Invalid request.' }, { status: 415 });
+  const { data: fields, status } = await readBoundedJson(request, 40_000);
+  if (!fields) return NextResponse.json({ error: 'Invalid request.' }, { status });
   const name = requiredText(fields.name, contactLimits.name);
   const email = requiredText(fields.email, contactLimits.email);
   const message = requiredText(fields.message, contactLimits.message);
@@ -35,7 +32,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const response = await fetch(formEndpoint, {
+    const endpoint = new URL(formEndpoint);
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
+      return NextResponse.json({ error: 'The contact service is unavailable.' }, { status: 503 });
+    }
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({ name, email, phone: phone?.trim(), service, message }),
       signal: AbortSignal.timeout(8_000),
+      redirect: 'error',
     });
 
     if (response.ok) return NextResponse.json({ ok: true });

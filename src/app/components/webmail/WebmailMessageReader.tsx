@@ -221,8 +221,14 @@ export default function WebmailMessageReader({
             )}
             {selectedMessage.date && (
               <p>
-                <span className="font-semibold text-ink">{english ? 'Date:' : 'Fecha:'}</span>{' '}
+                <span className="font-semibold text-ink">{english ? 'Sender date:' : 'Fecha del remitente:'}</span>{' '}
                 {formatFullDate(selectedMessage.date, lang)}
+              </p>
+            )}
+            {!selectedMessage.isOutgoing && selectedMessage.receivedAt && (
+              <p>
+                <span className="font-semibold text-ink">{english ? 'Received in mailbox:' : 'Recibido en el buzón:'}</span>{' '}
+                <time dateTime={selectedMessage.receivedAt}>{formatFullDate(selectedMessage.receivedAt, lang)}</time>
               </p>
             )}
           </div>
@@ -240,7 +246,7 @@ export default function WebmailMessageReader({
                 {selectedMessage.attachments.map((att, idx) => (
                   <a
                     key={`${att.filename}-${idx}`}
-                    href={`data:${att.contentType};base64,${att.contentBase64}`}
+                    href={`data:application/octet-stream;base64,${att.contentBase64}`}
                     download={att.filename}
                     className="inline-flex items-center gap-2 border border-line bg-parchment px-3 py-1.5 text-xs text-ink hover:border-gold-dark hover:text-gold-dark"
                   >
@@ -308,7 +314,7 @@ export default function WebmailMessageReader({
                   {msgItem.attachments.map((att, aIdx) => (
                     <a
                       key={`${att.filename}-${aIdx}`}
-                      href={`data:${att.contentType};base64,${att.contentBase64}`}
+                      href={`data:application/octet-stream;base64,${att.contentBase64}`}
                       download={att.filename}
                       className="inline-flex items-center gap-2 border border-line bg-parchment px-3 py-1.5 text-xs text-ink hover:border-gold-dark hover:text-gold-dark"
                     >

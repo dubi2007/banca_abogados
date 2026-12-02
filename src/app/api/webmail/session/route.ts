@@ -3,12 +3,16 @@ import { NextResponse } from 'next/server';
 import {
   decryptWebmailSession,
   encryptWebmailSession,
+  hasWebmailSessionSecret,
+  WEBMAIL_SESSION_TTL,
   resolveDefaultMailHosts,
   verifyImapLogin,
   WEBMAIL_COOKIE,
   type WebmailCredentials,
 } from '../../../../utils/webmail';
-import { needsWebmailRecoveryEmail } from '../../../../utils/webmailRecovery';
+import { needsWebmailRecoveryEmail, recoveryMailbox } from '../../../../utils/webmailRecovery';
+
+import { isSameSiteJson, readBoundedJson } from '../../../../utils/webmailInput';
 
 export async function GET() {
   const cookieStore = await cookies();
@@ -28,17 +32,23 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!hasWebmailSessionSecret()) {
+    return NextResponse.json({ error: 'El webmail no está configurado.' }, { status: 503 });
+  }
+  if (!isSameSiteJson(request)) {
+    return NextResponse.json({ error: 'Solicitud no válida.' }, { status: 400 });
+  }
+  const { data: body, status } = await readBoundedJson(request, 8192);
   if (!body || typeof body.email !== 'string' || typeof body.password !== 'string') {
     return NextResponse.json(
       { error: 'Ingrese su correo corporativo y contraseña.' },
-      { status: 400 },
+      { status: body ? 400 : status },
     );
   }
 
-  const email = body.email.trim().toLowerCase();
+  const email = recoveryMailbox(body.email);
   const password = body.password;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) {
+  if (!email || !password || password.length > 512 || /[\r\n\0]/.test(password)) {
     return NextResponse.json(
       { error: 'Formato de correo o contraseña inválido.' },
       { status: 400 },
@@ -53,10 +63,13 @@ export async function POST(request: Request) {
 
   try {
     await verifyImapLogin(creds);
-  } catch {
+  } catch (error) {
+    const credentialsRejected = error instanceof Error && /^NO(?: |$)/.test(error.message);
     return NextResponse.json(
-      { error: 'No se pudo iniciar sesión. Verifique su correo y contraseña.' },
-      { status: 401 },
+      { error: credentialsRejected
+          ? 'No se pudo iniciar sesión. Verifique su correo y contraseña.'
+          : 'El servidor de correo no está disponible. Intente de nuevo más tarde.' },
+      { status: credentialsRejected ? 401 : 503 },
     );
   }
 
@@ -68,7 +81,7 @@ export async function POST(request: Request) {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: 60 * 60 * 12,
+    maxAge: WEBMAIL_SESSION_TTL,
   });
 
   return NextResponse.json({
