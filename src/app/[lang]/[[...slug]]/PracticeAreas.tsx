@@ -94,9 +94,9 @@ export default function PracticeAreas({ lang, id, subtitle }: Props) {
                 <span className="hidden sm:inline">{english ? 'All practice areas' : 'Todas las áreas de práctica'}</span>
               </Link>
             </nav>
-            <Link href={contact} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-md bg-gold px-2 text-xs font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white sm:gap-2.5 sm:px-4 sm:text-sm">
-              <span className="sm:hidden">{english ? 'Request consult' : 'Agendar consulta'}</span>
-              <span className="hidden sm:inline">{english ? 'Request a consultation' : 'Agendar una consulta'}</span>
+            <Link href={contact} aria-label={english ? 'Request a consultation' : 'Agendar una consulta'} className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-md bg-gold px-2 text-xs font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white sm:gap-2.5 sm:px-4 sm:text-sm">
+              <span className="min-[360px]:hidden">{english ? 'Consultation' : 'Agendar'}</span>
+              <span className="hidden min-[360px]:inline">{english ? 'Request a consultation' : 'Agendar una consulta'}</span>
               <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} className="shrink-0" />
             </Link>
           </div>
