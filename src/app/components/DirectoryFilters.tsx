@@ -60,9 +60,10 @@ export default function DirectoryFilters({ data, lang }: { data: typeof director
             </span>
           </label>
           {selects.map(({ key, label, options }) => (
-            <label key={key} className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
-              {label}
+            <div key={key} className="grid min-w-0 gap-2">
+              <label htmlFor={'directory-filter-' + key} className="text-sm font-semibold text-ink">{label}</label>
               <select
+                id={'directory-filter-' + key}
                 aria-controls="directory-results"
                 className={field}
                 value={filters[key]}
@@ -70,7 +71,7 @@ export default function DirectoryFilters({ data, lang }: { data: typeof director
               >
                 {options.map((option) => <option value={option.id} key={option.id}>{option[lang]}</option>)}
               </select>
-            </label>
+            </div>
           ))}
         </div>
       </div>
