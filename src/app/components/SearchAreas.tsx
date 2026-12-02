@@ -32,7 +32,7 @@ export default function SearchAreas({ items, lang, placeholder }: Props) {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
+      <div data-area-animate="section" className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
         <div role="search" aria-label={label} className="min-w-0 w-full sm:max-w-lg">
           <label htmlFor="practice-search" className="mb-2 block text-sm font-semibold text-ink">{label}</label>
           <div className="relative">
@@ -65,13 +65,13 @@ export default function SearchAreas({ items, lang, placeholder }: Props) {
         <p role="status" aria-atomic="true" className="pb-1 text-sm">{results.length} {resultLabel}</p>
       </div>
       {results.length === 0 ? (
-        <p id="practice-results" className="border-l-2 border-gold bg-parchment p-5 text-ink">
+        <p id="practice-results" data-area-animate="section" className="border-l-2 border-gold bg-parchment p-5 text-ink">
           {english ? 'No areas match your search. Try “corporate”, “labour” or “tax”.' : 'No encontramos coincidencias. Pruebe con «corporativo», «laboral» o «tributario».'}
         </p>
       ) : (
         <ul id="practice-results" className="grid border-b border-line md:grid-cols-2 md:gap-x-10">
-          {results.map(({ id, title, description }) => (
-            <li key={id} className="min-w-0 border-t border-line">
+          {results.map(({ id, title, description }, index) => (
+            <li key={id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0 border-t border-line">
               <PracticeAreaLink
                 href={'/' + lang + '/areas/' + id}
                 title={title}

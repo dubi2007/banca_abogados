@@ -85,7 +85,7 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
         if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardWithin(false);
       }}
     >
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+      <div data-area-animate="section" className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <h2 id="related-practice-heading" className="section-heading">{english ? 'Related practice areas' : 'Áreas de práctica relacionadas'}</h2>
         {items.length > 1 && (
           <div className="flex flex-wrap items-center gap-2">
@@ -110,7 +110,7 @@ export default function RelatedPracticeCarousel({ lang, items }: Props) {
           </div>
         )}
       </div>
-      <ul id="related-practice-track" ref={trackRef} onScroll={measure} onTouchStart={() => setAutoRequested(false)} className="flex snap-x snap-mandatory scroll-px-1 gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
+      <ul data-area-animate="related" id="related-practice-track" ref={trackRef} onScroll={measure} onTouchStart={() => setAutoRequested(false)} className="flex snap-x snap-mandatory scroll-px-1 gap-6 overflow-x-auto overscroll-x-contain p-1 pb-4 [scrollbar-width:thin]">
         {items.map(({ id, title, description }) => (
           <li key={id} className={'min-w-0 shrink-0 basis-[86%] snap-start border-t border-line pr-2 ' + (items.length === 2 ? 'sm:basis-2/3' : 'sm:basis-[calc((100%_-_1.5rem)/2)]')}>
             <PracticeAreaLink href={'/' + lang + '/areas/' + id} title={title} description={description} variant="editorial" />
