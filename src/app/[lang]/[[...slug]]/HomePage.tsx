@@ -59,11 +59,11 @@ function Opening({ lang, copy }: { lang: Language; copy: HomeLabels }) {
             {copy.heroCopy}
           </p>
           <div className="mt-7 flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center min-[420px]:gap-x-5">
-            <Link href={`/${lang}/contactenos`} className="button-primary border-gold bg-gold text-ink-deep hover:border-parchment hover:bg-parchment hover:text-ink-deep">
+            <Link href={`/${lang}/contactenos`} className="button-primary border-gold bg-gold text-ink-deep hover:border-parchment hover:bg-parchment hover:text-ink-deep focus-visible:outline-gold">
               {copy.contact}
               <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} className="shrink-0" />
             </Link>
-            <Link href={`/${lang}/nosotros`} className="inline-flex min-h-11 items-center text-sm font-medium text-white underline decoration-gold/75 underline-offset-4 transition-colors hover:text-gold">
+            <Link href={`/${lang}/nosotros`} className="inline-flex min-h-11 items-center text-sm font-medium text-white underline decoration-gold/75 underline-offset-4 transition-colors hover:text-gold focus-visible:outline-gold">
               {copy.about}
             </Link>
           </div>
