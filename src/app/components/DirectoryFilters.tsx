@@ -91,32 +91,33 @@ export default function DirectoryFilters({ data, lang }: { data: typeof director
           {english ? 'No matching profiles. Try a different name or clear the filters.' : 'No encontramos perfiles. Pruebe con otro nombre o limpie los filtros.'}
         </p>
       ) : (
-        <ul id="directory-results" className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <ul id="directory-results" className="grid border-b border-line lg:grid-cols-2 lg:gap-x-10 xl:gap-x-14">
           {members.map((member, index) => {
             const area = data.filters.areas.find(({ id }) => id === member.area)?.[lang];
             const location = data.filters.locations.find(({ id }) => id === member.location)?.[lang];
             return (
-              <li key={member.id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0">
+              <li key={member.id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0 border-t border-line">
                 <Link
                   href={'/' + lang + '/directorio/' + member.id}
-                  className="group grid h-full grid-cols-[minmax(4.5rem,5.75rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border border-line bg-paper p-3 transition-colors hover:border-gold-dark focus-visible:border-gold-dark sm:grid-cols-[minmax(5.75rem,8rem)_minmax(0,1fr)] sm:gap-5 sm:p-4 xl:grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)]"
+                  className="group grid h-full grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)] items-center gap-4 py-5 sm:grid-cols-[minmax(6rem,8.5rem)_minmax(0,1fr)] sm:gap-6 sm:py-7 xl:grid-cols-[minmax(7rem,9.5rem)_minmax(0,1fr)]"
                 >
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-parchment">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-parchment ring-1 ring-line/80">
                     {member.image ? (
-                      <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 144px, (min-width: 640px) 128px, 92px" className="rounded-none object-cover object-top" />
+                      <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 152px, (min-width: 640px) 136px, 96px" className="rounded-none object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />
                     ) : (
-                      <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
-                        <span className="grid size-12 place-items-center rounded-full border border-gold-dark/30 font-serif text-lg text-gold-dark sm:size-16 sm:text-xl">{initialsFor(member.name)}</span>
+                      <div aria-hidden="true" className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-linear-to-br from-paper to-parchment">
+                        <span className="font-serif text-[clamp(1.7rem,3.2vw,2.8rem)] leading-none text-gold-dark">{initialsFor(member.name)}</span>
+                        <span className="w-5 border-t border-gold-dark/40" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[0.7rem] font-semibold leading-relaxed tracking-[0.08em] text-gold-dark uppercase">{member.role[lang]}</p>
-                    <h3 className="mt-1.5 text-lg leading-tight text-ink capitalize [overflow-wrap:anywhere] sm:text-2xl">{member.name.toLocaleLowerCase(lang)}</h3>
+                    <h3 className="text-lg leading-[1.18] text-ink capitalize [overflow-wrap:anywhere] sm:text-[1.65rem]">{member.name.toLocaleLowerCase(lang)}</h3>
+                    <p className="mt-2 text-xs font-semibold leading-relaxed tracking-[0.035em] text-gold-dark uppercase sm:text-sm">{member.role[lang]}</p>
                     {(area || location) && <p className="mt-2 text-sm leading-relaxed text-ink-muted">{[area, location].filter(Boolean).join(' · ')}</p>}
-                    <span className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-gold-dark group-hover:underline">
+                    <span className="mt-3 inline-flex items-center gap-2 border-b border-transparent pb-0.5 text-sm font-medium text-ink group-hover:border-gold-dark group-focus-visible:border-gold-dark sm:mt-4">
                       {english ? 'View profile' : 'Ver perfil'}
-                      <ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                      <ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0 text-gold-dark" />
                     </span>
                   </div>
                 </Link>
