@@ -7,7 +7,7 @@ import type { Language } from '../../utils/i18n';
 import PracticeAreaLink from './PracticeAreaLink';
 
 type Props = {
-  items: Pick<AreaItem, 'id' | 'title' | 'description' | 'icon'>[];
+  items: Pick<AreaItem, 'id' | 'title' | 'description'>[];
   lang: Language;
   placeholder: string;
 };
@@ -31,18 +31,18 @@ export default function SearchAreas({ items, lang, placeholder }: Props) {
     : (results.length === 1 ? 'área de práctica' : 'áreas de práctica');
 
   return (
-    <div className="grid items-start gap-7 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)] lg:gap-10 xl:gap-12">
-      <div className="lg:sticky lg:top-28 lg:border-r lg:border-line lg:pr-6">
-        <div role="search" aria-label={label}>
+    <div>
+      <div data-area-animate="section" className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
+        <div role="search" aria-label={label} className="min-w-0 w-full sm:max-w-lg">
           <label htmlFor="practice-search" className="mb-2 block text-sm font-semibold text-ink">{label}</label>
           <div className="relative">
-            <Search aria-hidden="true" size={18} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2 text-gold-dark" />
+            <Search aria-hidden="true" size={18} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gold-dark" />
             <input
               ref={field}
               id="practice-search"
               type="search"
               aria-controls="practice-results"
-              className={`form-field min-h-12 pl-7 [&::-webkit-search-cancel-button]:appearance-none ${query ? 'pr-11' : 'pr-1'}`}
+              className="min-h-12 w-full rounded-md border border-line bg-parchment py-3 pr-12 pl-11 text-base text-ink placeholder:text-ink-muted [&::-webkit-search-cancel-button]:appearance-none"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={placeholder}
@@ -62,22 +62,22 @@ export default function SearchAreas({ items, lang, placeholder }: Props) {
             )}
           </div>
         </div>
-        <p role="status" aria-atomic="true" className="mt-3 text-sm">{results.length} {resultLabel}</p>
+        <p role="status" aria-atomic="true" className="pb-1 text-sm">{results.length} {resultLabel}</p>
       </div>
       {results.length === 0 ? (
-        <p id="practice-results" className="card-surface p-6 text-ink">
-          {english ? 'No practice areas match your search.' : 'No encontramos áreas que coincidan con su búsqueda.'}
+        <p id="practice-results" data-area-animate="section" className="border-l-2 border-gold bg-parchment p-5 text-ink">
+          {english ? 'No areas match your search. Try “corporate”, “labour” or “tax”.' : 'No encontramos coincidencias. Pruebe con «corporativo», «laboral» o «tributario».'}
         </p>
       ) : (
-        <ul id="practice-results" className="grid gap-4 sm:grid-cols-2 lg:gap-5">
-          {results.map(({ id, title, description, icon }) => (
-            <li key={id} className="min-w-0">
+        <ul id="practice-results" className="grid border-b border-line md:grid-cols-2 md:gap-x-10">
+          {results.map(({ id, title, description }, index) => (
+            <li key={id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0 border-t border-line">
               <PracticeAreaLink
-                href={`/${lang}/areas/${id}`}
+                href={'/' + lang + '/areas/' + id}
                 title={title}
                 description={description}
-                icon={icon}
-                heading="h2"
+                heading="h3"
+                variant="editorial"
               />
             </li>
           ))}

@@ -7,9 +7,20 @@ type Props = Pick<AreaItem, 'title' | 'description'> & {
   href: string;
   icon?: string;
   heading?: 'h2' | 'h3';
+  variant?: 'card' | 'editorial';
 };
 
-export default function PracticeAreaLink({ title, description, href, icon, heading: Heading = 'h3' }: Props) {
+export default function PracticeAreaLink({ title, description, href, icon, heading: Heading = 'h3', variant = 'card' }: Props) {
+  if (variant === 'editorial') {
+    return (
+      <Link href={href} className="group grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-5 sm:py-6">
+        <Heading className="text-xl leading-snug text-pretty text-ink [overflow-wrap:anywhere] group-hover:underline group-hover:decoration-gold-dark group-hover:underline-offset-4 sm:text-2xl">{title}</Heading>
+        <ArrowUpRight aria-hidden="true" focusable="false" size={17} strokeWidth={1.5} className="mt-1.5 text-gold-dark" />
+        <p className="col-span-2 max-w-prose text-sm leading-relaxed text-ink-muted sm:text-base">{description}</p>
+      </Link>
+    );
+  }
+
   return (
     <Link
       href={href}
