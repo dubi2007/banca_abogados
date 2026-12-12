@@ -11,6 +11,8 @@ import {
   WEBMAIL_COOKIE,
 } from '../../../../utils/webmail';
 
+import { isMailboxRevision, isSameSiteJson, isWebmailFolder, parseWebmailUid, readBoundedJson } from '../../../../utils/webmailInput';
+
 async function getSessionCreds() {
   const cookieStore = await cookies();
   return decryptWebmailSession(cookieStore.get(WEBMAIL_COOKIE)?.value);
@@ -26,20 +28,23 @@ export async function GET(request: Request) {
   const folder = searchParams.get('folder') || 'INBOX';
   const uidParam = searchParams.get('uid');
 
+  if (!isWebmailFolder(folder)) return NextResponse.json({ error: 'Carpeta inválida.' }, { status: 400 });
+
   try {
-    if (uidParam) {
-      const uid = parseInt(uidParam, 10);
-      if (!Number.isFinite(uid) || uid <= 0) {
+    if (uidParam !== null) {
+      const uid = parseWebmailUid(uidParam);
+      if (!uid) {
         return NextResponse.json({ error: 'UID inválido.' }, { status: 400 });
       }
       const { message, thread } = await fetchImapMessageDetail(creds, folder, uid);
       return NextResponse.json({ message, thread });
     }
 
-    const state = await fetchImapMailboxState(creds, folder, 50);
-    return NextResponse.json(state);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Error consultando servidor IMAP';
+    const revision = searchParams.get('revision');
+    const state = await fetchImapMailboxState(creds, folder, 50, false, isMailboxRevision(revision) ? revision : undefined);
+    return NextResponse.json(state, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    const message = 'Error consultando servidor IMAP';
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -50,28 +55,32 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Sesión expirada.' }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const folder = typeof body?.folder === 'string' ? body.folder : 'INBOX';
-  const uid = Number(body?.uid);
+  if (!isSameSiteJson(request)) return NextResponse.json({ error: 'Solicitud no válida.' }, { status: 400 });
+  const { data: body, status } = await readBoundedJson(request, 8192);
+  if (!body) return NextResponse.json({ error: 'Solicitud no válida.' }, { status });
+  const folder = body.folder === undefined ? 'INBOX' : body.folder;
+  if (!isWebmailFolder(folder)) return NextResponse.json({ error: 'Carpeta inválida.' }, { status: 400 });
+  const uid = parseWebmailUid(body.uid);
 
-  if (!Number.isFinite(uid) || uid <= 0) {
+  if (!uid) {
     return NextResponse.json({ error: 'UID inválido.' }, { status: 400 });
   }
 
   try {
-    if (typeof body?.targetFolder === 'string' && body.targetFolder.trim()) {
-      await moveImapMessage(creds, folder, body.targetFolder.trim(), uid);
+    if (body.targetFolder !== undefined) {
+      if (!isWebmailFolder(body.targetFolder)) return NextResponse.json({ error: 'Carpeta de destino inválida.' }, { status: 400 });
+      await moveImapMessage(creds, folder, body.targetFolder, uid);
       return NextResponse.json({ ok: true });
     }
     if (typeof body?.flagged === 'boolean') {
       await updateImapMessageFlagged(creds, folder, uid, body.flagged);
       return NextResponse.json({ ok: true });
     }
-    const seen = Boolean(body?.seen);
-    await updateImapMessageSeen(creds, folder, uid, seen);
+    if (typeof body.seen !== 'boolean') return NextResponse.json({ error: 'Acción inválida.' }, { status: 400 });
+    await updateImapMessageSeen(creds, folder, uid, body.seen);
     return NextResponse.json({ ok: true });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Error actualizando estado del mensaje';
+  } catch {
+    const message = 'Error actualizando estado del mensaje';
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }
@@ -82,19 +91,22 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Sesión expirada.' }, { status: 401 });
   }
 
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  const folder = typeof body?.folder === 'string' ? body.folder : 'INBOX';
-  const uid = Number(body?.uid);
+  if (!isSameSiteJson(request)) return NextResponse.json({ error: 'Solicitud no válida.' }, { status: 400 });
+  const { data: body, status } = await readBoundedJson(request, 8192);
+  if (!body) return NextResponse.json({ error: 'Solicitud no válida.' }, { status });
+  const folder = body.folder === undefined ? 'INBOX' : body.folder;
+  if (!isWebmailFolder(folder)) return NextResponse.json({ error: 'Carpeta inválida.' }, { status: 400 });
+  const uid = parseWebmailUid(body.uid);
 
-  if (!Number.isFinite(uid) || uid <= 0) {
+  if (!uid) {
     return NextResponse.json({ error: 'UID inválido.' }, { status: 400 });
   }
 
   try {
     await deleteImapMessage(creds, folder, uid);
     return NextResponse.json({ ok: true });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Error eliminando el mensaje';
+  } catch {
+    const message = 'Error eliminando el mensaje';
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

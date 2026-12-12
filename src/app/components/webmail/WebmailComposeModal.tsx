@@ -26,11 +26,14 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { WEBMAIL_MAX_ATTACHMENTS, WEBMAIL_MAX_ATTACHMENT_BYTES } from '../../../utils/webmailInput';
 import type { Language } from '../../../utils/i18n';
 import {
   formatBytes,
   getCorporateSignatureHtml,
   htmlToPlainText,
+  safeEmailLink,
+  sanitizeEmailHtml,
 } from './helpers';
 import type { ComposeMode, ComposeNotice, ImapAttachment } from './types';
 
@@ -77,6 +80,8 @@ export default function WebmailComposeModal({
 
   const editorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  const sent = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -105,9 +110,9 @@ export default function WebmailComposeModal({
       english ? 'Enter link URL (https://...):' : 'Ingrese la URL del enlace (https://...):',
       'https://',
     );
-    if (url && url !== 'https://') {
-      execFormat('createLink', url);
-    }
+    if (!url || url === 'https://') return;
+    const safe = safeEmailLink(url);
+    if (safe) execFormat('createLink', safe);
   };
 
   const handleInsertSignature = () => {
@@ -117,40 +122,33 @@ export default function WebmailComposeModal({
   };
 
   const processUploadedFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    const added: ImapAttachment[] = [];
-
-    for (const file of Array.from(fileList)) {
-      if (file.size > 18 * 1024 * 1024) {
-        setComposeNotice({
-          type: 'err',
-          text: `${file.name} supera el límite de 18 MB por archivo.`,
-        });
-        continue;
+    if (!fileList?.length) return;
+    try {
+      const files = Array.from(fileList);
+      const total = composeAttachments.reduce((sum, file) => sum + file.size, 0) +
+        files.reduce((sum, file) => sum + file.size, 0);
+      if (total > WEBMAIL_MAX_ATTACHMENT_BYTES ||
+          files.length + composeAttachments.length > WEBMAIL_MAX_ATTACHMENTS) {
+        setComposeNotice({ type: 'err', text: english
+          ? 'Attach up to 12 files, 3 MB total.'
+          : 'Puedes adjuntar hasta 12 archivos, con un máximo de 3 MB en total.' });
+        return;
       }
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || '');
-          const commaIdx = res.indexOf(',');
-          resolve(commaIdx !== -1 ? res.slice(commaIdx + 1) : res);
-        };
-        reader.onerror = () => reject(new Error('Error leyendo archivo'));
-        reader.readAsDataURL(file);
-      });
-      added.push({
-        filename: file.name,
-        contentType: file.type || 'application/octet-stream',
-        size: file.size,
-        contentBase64: base64,
-      });
-    }
-
-    if (added.length > 0) {
+      const added = await Promise.all(files.map(async (file) => {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',', 2)[1] || '');
+          reader.onerror = () => reject(new Error('Error leyendo archivo'));
+          reader.readAsDataURL(file);
+        });
+        return { filename: file.name, contentType: file.type || 'application/octet-stream',
+          size: file.size, contentBase64: base64 };
+      }));
       setComposeAttachments((prev) => [...prev, ...added]);
-    }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+    } catch {
+      setComposeNotice({ type: 'err', text: english ? 'Could not read the attachment.' : 'No se pudo leer el adjunto.' });
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -159,6 +157,8 @@ export default function WebmailComposeModal({
   };
 
   const handleSaveDraft = async () => {
+    if (busy.current || sent.current) return;
+    busy.current = true;
     setSavingDraft(true);
     setComposeNotice(null);
     const htmlContent = editorRef.current?.innerHTML || '';
@@ -175,7 +175,7 @@ export default function WebmailComposeModal({
           bcc: composeBcc || undefined,
           subject: composeSubject || '(Borrador sin asunto)',
           body: plainContent,
-          htmlBody: htmlContent,
+          htmlBody: plainContent ? htmlContent : undefined,
           inReplyTo,
           attachments: composeAttachments,
         }),
@@ -200,12 +200,15 @@ export default function WebmailComposeModal({
         text: english ? 'Error saving draft.' : 'Error de red al guardar el borrador.',
       });
     } finally {
+      busy.current = false;
       setSavingDraft(false);
     }
   };
 
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy.current || sent.current) return;
+    busy.current = true;
     setSendingEmail(true);
     setComposeNotice(null);
 
@@ -221,8 +224,8 @@ export default function WebmailComposeModal({
           cc: composeCc || undefined,
           bcc: composeBcc || undefined,
           subject: composeSubject,
-          body: plainContent || '(Mensaje)',
-          htmlBody: htmlContent,
+          body: plainContent,
+          htmlBody: plainContent ? htmlContent : undefined,
           inReplyTo,
           attachments: composeAttachments,
         }),
@@ -235,16 +238,15 @@ export default function WebmailComposeModal({
         });
         return;
       }
+      sent.current = true;
       setComposeNotice({
         type: 'ok',
-        text: english
-          ? 'Message sent successfully via SMTP.'
-          : 'Correo enviado exitosamente vía SMTP.',
+        text: data.sentCopySaved === false
+          ? (english ? 'Sent, but the copy could not be saved in Sent.' : 'Correo enviado, pero no se guardó la copia en Enviados.')
+          : (english ? 'Message accepted by the mail server.' : 'El servidor de correo aceptó el mensaje.'),
       });
       onSent();
-      setTimeout(() => {
-        onClose();
-      }, 900);
+      setTimeout(onClose, data.sentCopySaved === false ? 3500 : 900);
     } catch {
       setComposeNotice({
         type: 'err',
@@ -253,6 +255,7 @@ export default function WebmailComposeModal({
           : 'Error de red al enviar el correo.',
       });
     } finally {
+      busy.current = false;
       setSendingEmail(false);
     }
   };
@@ -339,7 +342,6 @@ export default function WebmailComposeModal({
               <input
                 id="compose-to"
                 type="text"
-                required
                 value={composeTo}
                 onChange={(e) => setComposeTo(e.target.value)}
                 placeholder="cliente@empresa.com, socio@firma.com"
@@ -590,6 +592,12 @@ export default function WebmailComposeModal({
           <div
             ref={editorRef}
             contentEditable
+            onPaste={(event) => {
+              event.preventDefault();
+              const html = event.clipboardData.getData('text/html');
+              if (html) document.execCommand('insertHTML', false, sanitizeEmailHtml(html));
+              else document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+            }}
             suppressContentEditableWarning
             role="textbox"
             aria-multiline="true"
@@ -657,7 +665,7 @@ export default function WebmailComposeModal({
             <button
               type="button"
               onClick={handleSaveDraft}
-              disabled={savingDraft || sendingEmail}
+              disabled={savingDraft || sendingEmail || sent.current}
               className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-line bg-parchment px-4 text-xs font-medium text-ink hover:border-gold-dark disabled:opacity-50"
             >
               {savingDraft ? (
@@ -678,7 +686,7 @@ export default function WebmailComposeModal({
               </button>
               <button
                 type="submit"
-                disabled={sendingEmail}
+                disabled={sendingEmail || savingDraft || sent.current}
                 className="button-primary min-h-10 cursor-pointer px-5 py-2 text-xs disabled:opacity-60"
               >
                 {sendingEmail ? (

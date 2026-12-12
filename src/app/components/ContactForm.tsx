@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { contactLimits, contactServices } from '../../utils/contact';
 
 type ContactFormProps = {
@@ -19,9 +19,12 @@ type ContactFormProps = {
 export default function ContactForm({ labels, language }: ContactFormProps) {
   const [status, setStatus] = useState('');
   const [sending, setSending] = useState(false);
+  const submitting = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setSending(true);
     setStatus(language === 'en' ? 'Sending...' : 'Enviando...');
 
@@ -42,8 +45,8 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
       form.reset();
       setStatus(
         language === 'en'
-          ? 'Message sent successfully!'
-          : '¡Mensaje enviado con éxito!',
+          ? 'The contact service received your message.'
+          : 'El servicio de contacto recibió tu mensaje.',
       );
     } catch {
       setStatus(
@@ -52,6 +55,7 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
           : 'Ocurrió un error. Por favor, intenta de nuevo.',
       );
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   }

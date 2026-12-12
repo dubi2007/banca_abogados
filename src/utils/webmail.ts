@@ -57,6 +57,7 @@ export type ImapMessageDetail = {
   to: string;
   cc: string;
   date: string;
+  receivedAt?: string;
   messageId: string;
   html: string;
   text: string;
@@ -64,19 +65,22 @@ export type ImapMessageDetail = {
 };
 
 export const WEBMAIL_COOKIE = 'faynshteyn_wm_session';
+export const WEBMAIL_SESSION_TTL = 12 * 60 * 60;
+
+export function hasWebmailSessionSecret() {
+  return Buffer.byteLength(process.env.WEBMAIL_SESSION_SECRET?.trim() || '') >= 32;
+}
 
 function getSecretKey(): Buffer {
-  const secret =
-    process.env.WEBMAIL_SESSION_SECRET ||
-    'faynshteyn-abogados-cpanel-webmail-secret-key-2026';
-  return crypto.createHash('sha256').update(secret).digest();
+  if (!hasWebmailSessionSecret()) throw new Error('Webmail session configuration is missing.');
+  return crypto.createHash('sha256').update(process.env.WEBMAIL_SESSION_SECRET!.trim()).digest();
 }
 
 export function encryptWebmailSession(creds: WebmailCredentials): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', getSecretKey(), iv);
   const encrypted = Buffer.concat([
-    cipher.update(JSON.stringify(creds), 'utf8'),
+    cipher.update(JSON.stringify({ email: creds.email, password: creds.password, expiresAt: Date.now() + WEBMAIL_SESSION_TTL * 1000 }), 'utf8'),
     cipher.final(),
   ]);
   const tag = cipher.getAuthTag();
@@ -94,16 +98,17 @@ export function decryptWebmailSession(token: string | undefined): WebmailCredent
     const decipher = crypto.createDecipheriv('aes-256-gcm', getSecretKey(), iv);
     decipher.setAuthTag(tag);
     const json = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
-    const parsed = JSON.parse(json) as WebmailCredentials;
-    if (!parsed.email || !parsed.password || !parsed.imapHost) return null;
-    return parsed;
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed.email !== 'string' || typeof parsed.password !== 'string' ||
+        !Number.isSafeInteger(parsed.expiresAt) || parsed.expiresAt <= Date.now()) return null;
+    return { email: parsed.email, password: parsed.password, ...resolveDefaultMailHosts() };
   } catch {
     return null;
   }
 }
 
 export function resolveDefaultMailHosts() {
-  const defaultHost = '198.58.106.39';
+  const defaultHost = 'mail.faynshteynjuridico.com';
   return {
     imapHost: process.env.WEBMAIL_IMAP_HOST || defaultHost,
     imapPort: Number(process.env.WEBMAIL_IMAP_PORT || 993),
@@ -113,6 +118,7 @@ export function resolveDefaultMailHosts() {
 }
 
 function escapeImapString(value: string): string {
+  if (/[\r\n\0]/.test(value)) throw new Error('Valor IMAP inválido.');
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
@@ -316,18 +322,17 @@ class NativeImapConnection {
         reject(err);
       };
 
-      const verifyTls = tlsServerName !== undefined;
-      const useTls = verifyTls || port === 993 || port === 995 || port === 465;
-      this.socket = useTls
-        ? tls.connect({
-          host,
-          port,
-          servername: tlsServerName && !net.isIP(tlsServerName) ? tlsServerName : undefined,
-          rejectUnauthorized: verifyTls,
-        })
-        : net.connect({ host, port });
+      const identity = tlsServerName || process.env.WEBMAIL_IMAP_TLS_SERVERNAME || host;
+      this.socket = tls.connect({
+        host,
+        port,
+        servername: net.isIP(identity) ? undefined : identity,
+        checkServerIdentity: (_, cert) => tls.checkServerIdentity(identity, cert),
+        rejectUnauthorized: true,
+        minVersion: 'TLSv1.2',
+      });
 
-      this.socket.on('error', (err) => {
+      const onDisconnect = (err: Error) => {
         if (!this.greetingResolved) {
           onConnectError(err);
         } else if (this.pendingReject) {
@@ -335,7 +340,9 @@ class NativeImapConnection {
           this.clearPending();
           rej(err);
         }
-      });
+      };
+      this.socket.on('error', onDisconnect);
+      this.socket.on('close', () => onDisconnect(new Error('La conexión IMAP se cerró.')));
 
       this.socket.on('data', (chunk: Buffer) => {
         this.buffer = Buffer.concat([this.buffer, chunk]);
@@ -611,19 +618,40 @@ export async function diagnoseDomainEmailDns(email: string): Promise<DnsMailDiag
   }
 }
 
+export function parseMailboxRevision(status: string): string | undefined {
+  const values = status.match(/^\* STATUS .+ \(([^\r\n]*)\)\r?$/im)?.[1];
+  if (!values) return;
+  const parts = ['UIDVALIDITY', 'UIDNEXT', 'MESSAGES', 'UNSEEN'].map(
+    (key) => values.match(new RegExp(`(?:^| )${key} ([0-9]{1,10})(?: |$)`, 'i'))?.[1],
+  );
+  if (parts.some((value) => value === undefined) || parts[0] === '0' || parts[1] === '0') return;
+  return parts.join('.');
+}
+
 export async function fetchImapMailboxState(
   creds: WebmailCredentials,
   requestedFolder = 'INBOX',
   limit = 50,
   includeAllFolderCounts = false,
+  knownRevision?: string,
 ): Promise<{
   folders: ImapFolder[];
   activeFolder: string;
   total: number;
   unseen: number;
   messages: ImapMessageSummary[];
+  revision?: string;
+  unchanged?: true;
 }> {
   return withImap(creds, async (imap) => {
+    const requestedStatus = await imap
+      .command(`STATUS ${escapeImapString(requestedFolder)} (UIDVALIDITY UIDNEXT MESSAGES UNSEEN)`)
+      .catch(() => '');
+    const revision = parseMailboxRevision(requestedStatus);
+    if (!includeAllFolderCounts && revision && revision === knownRevision) {
+      return { folders: [], activeFolder: requestedFolder, total: 0, unseen: 0, messages: [], revision, unchanged: true };
+    }
+
     const listResp = await imap.command('LIST "" "*"');
     const folders: ImapFolder[] = [];
     const seenPaths = new Set<string>();
@@ -674,9 +702,9 @@ export async function fetchImapMailboxState(
         folder.unseen = unsMatch ? parseInt(unsMatch[1], 10) : 0;
       }
     } else {
-      const st = await imap
-        .command(`STATUS ${escapeImapString(activeFolder)} (MESSAGES UNSEEN)`)
-        .catch(() => '');
+      const st = requestedStatus && activeFolder.toLowerCase() === requestedFolder.toLowerCase()
+        ? requestedStatus
+        : await imap.command(`STATUS ${escapeImapString(activeFolder)} (MESSAGES UNSEEN)`).catch(() => '');
       const msgMatch = st.match(/MESSAGES (\d+)/i);
       const unsMatch = st.match(/UNSEEN (\d+)/i);
       const activeMeta = folders.find((f) => f.path === activeFolder);
@@ -686,7 +714,7 @@ export async function fetchImapMailboxState(
       }
     }
 
-    const selectResp = await imap.command(`SELECT ${escapeImapString(activeFolder)}`);
+    const selectResp = await imap.command(`EXAMINE ${escapeImapString(activeFolder)}`);
     const existsMatch = selectResp.match(/\* (\d+) EXISTS/i);
     const activeFolderMeta = folders.find((f) => f.path === activeFolder);
     const total = existsMatch
@@ -694,8 +722,9 @@ export async function fetchImapMailboxState(
       : (activeFolderMeta?.total ?? 0);
     const unseen = activeFolderMeta?.unseen ?? 0;
 
+    const activeRevision = activeFolder.toLowerCase() === requestedFolder.toLowerCase() ? revision : undefined;
     if (total === 0) {
-      return { folders, activeFolder, total: 0, unseen: 0, messages: [] };
+      return { folders, activeFolder, total: 0, unseen: 0, messages: [], revision: activeRevision };
     }
 
     const startSeq = Math.max(1, total - limit + 1);
@@ -713,7 +742,8 @@ export async function fetchImapMailboxState(
       const body = headMatch[2];
 
       const uidMatch = body.match(/UID (\d+)/i);
-      const uid = uidMatch ? parseInt(uidMatch[1], 10) : seq;
+      if (!uidMatch) continue;
+      const uid = parseInt(uidMatch[1], 10);
 
       const flagsMatch = body.match(/FLAGS \(([^)]*)\)/i);
       const flagsStr = flagsMatch ? flagsMatch[1] : '';
@@ -766,6 +796,7 @@ export async function fetchImapMailboxState(
       total,
       unseen,
       messages,
+      revision: activeRevision,
     };
   });
 }
@@ -777,6 +808,37 @@ export function normalizeSubject(subject: string): string {
     .toLowerCase();
 }
 
+// INTERNALDATE is the mailbox timestamp, separate from the sender-controlled Date header.
+export function parseImapInternalDate(metadata: string): string | undefined {
+  const match = metadata.match(/(?:^| )INTERNALDATE "\s*(\d{1,2})-([A-Za-z]{3})-(\d{4}) (\d{2}:\d{2}:\d{2}) ([+-]\d{4})"/i);
+  if (!match) return;
+  const [, day, month, year, time, offset] = match;
+  const milliseconds = Date.parse(`${day} ${month} ${year} ${time} ${offset}`);
+  if (Number.isFinite(milliseconds)) return new Date(milliseconds).toISOString();
+}
+
+function splitFetchedMessage(response: string) {
+  const literal = /BODY\[\]\s+\{(\d+)\}\r\n/i.exec(response);
+  if (!literal) return;
+  // IMAP responses are represented in Latin-1, so string offsets equal literal byte offsets.
+  const start = literal.index + literal[0].length;
+  const end = start + Number(literal[1]);
+  if (end > response.length) return;
+  return {
+    mime: response.slice(start, end),
+    receivedAt: parseImapInternalDate(response.slice(0, literal.index) + ' ' + response.slice(end)),
+  };
+}
+
+const normalizedMessageId = (id: string) => id.toLowerCase();
+
+export function getThreadMessageIds(headers: Record<string, string>): Set<string> {
+  const ids = ['message-id', 'in-reply-to', 'references'].flatMap((name) =>
+    (headers[name] || '').match(/<[^<>\s@]+@[^<>\s@]+>/g) || [],
+  );
+  return new Set(ids.slice(0, 64).map(normalizedMessageId));
+}
+
 export async function fetchImapMessageDetail(
   creds: WebmailCredentials,
   folder: string,
@@ -784,29 +846,27 @@ export async function fetchImapMessageDetail(
 ): Promise<{ message: ImapMessageDetail; thread: ImapMessageDetail[] }> {
   return withImap(creds, async (imap) => {
     await imap.command(`SELECT ${escapeImapString(folder)}`);
-    const resp = await imap.command(`UID FETCH ${uid} (UID FLAGS BODY.PEEK[])`);
-    const literalMatch = resp.match(/BODY\[\] \{(\d+)\}\r\n([\s\S]*)/i);
-    if (!literalMatch) {
-      throw new Error('No se encontró el contenido del mensaje.');
-    }
-    const byteLen = parseInt(literalMatch[1], 10);
-    const rawMime = Buffer.from(literalMatch[2], 'latin1').subarray(0, byteLen).toString('latin1');
-    await imap.command(`UID STORE ${uid} +FLAGS (\\Seen)`).catch(() => null);
-    const mainMessage = parseRawMimeMessage(rawMime, uid);
+    const resp = await imap.command(`UID FETCH ${uid} (UID FLAGS INTERNALDATE BODY.PEEK[])`);
+    const fetched = splitFetchedMessage(resp);
+    if (!fetched) throw new Error('No se encontró el contenido del mensaje.');
+    await imap.command(`UID STORE ${uid} +FLAGS.SILENT (\\Seen)`).catch(() => null);
+    const mainMessage = parseRawMimeMessage(fetched.mime, uid);
     mainMessage.folder = folder;
-    mainMessage.isOutgoing = mainMessage.from.toLowerCase().includes(creds.email.toLowerCase());
+    mainMessage.receivedAt = fetched.receivedAt;
+    const fromAddress = (mainMessage.from.match(/<([^<>]+)>/)?.[1] ?? mainMessage.from).trim().toLowerCase();
+    mainMessage.isOutgoing = classifyFolder(folder, '') === 'sent' || fromAddress === creds.email.toLowerCase();
 
-    const baseSubject = normalizeSubject(mainMessage.subject);
-    if (!baseSubject || baseSubject === '(sin asunto)') {
-      return { message: mainMessage, thread: [mainMessage] };
-    }
+    const headerEnd = fetched.mime.search(/\r?\n\r?\n/);
+    const threadIds = getThreadMessageIds(parseHeaders(headerEnd < 0 ? fetched.mime : fetched.mime.slice(0, headerEnd)));
+    if (!threadIds.size) return { message: mainMessage, thread: [mainMessage] };
 
-    // Gather related messages from INBOX and Sent folder to build the full conversation thread
-    const threadMessages: ImapMessageDetail[] = [];
-    const seenMessageKeys = new Set<string>();
+    // Link conversations by Message-ID headers, not by subject, which can repeat.
+    const threadMessages: ImapMessageDetail[] = [mainMessage];
+    const seenMessageKeys = new Set([mainMessage.messageId ? normalizedMessageId(mainMessage.messageId) : `${folder}:${uid}`]);
     const foldersToScan = Array.from(new Set([folder, 'INBOX', 'INBOX.Sent', 'Sent']));
 
     for (const scanFolder of foldersToScan) {
+      if (threadMessages.length >= 9) break;
       try {
         const sel = await imap.command(`SELECT ${escapeImapString(scanFolder)}`);
         const exMatch = sel.match(/\* (\d+) EXISTS/i);
@@ -815,7 +875,7 @@ export async function fetchImapMessageDetail(
 
         const start = Math.max(1, count - 30 + 1);
         const hdrResp = await imap.command(
-          `FETCH ${start}:${count} (UID FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT MESSAGE-ID)])`,
+          `FETCH ${start}:${count} (UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES)])`,
         );
 
         const matchingUids: number[] = [];
@@ -834,34 +894,25 @@ export async function fetchImapMessageDetail(
           const len = parseInt(lit[1], 10);
           const hRaw = Buffer.from(lit[2], 'latin1').subarray(0, len).toString('utf8');
           const hdrs = parseHeaders(hRaw);
-          const subj = decodeMimeWords(hdrs['subject'] || '');
-          if (normalizeSubject(subj) === baseSubject) {
+          if ([...getThreadMessageIds(hdrs)].some((id) => threadIds.has(id))) {
             matchingUids.push(candidateUid);
           }
         }
 
-        for (const mUid of matchingUids) {
-          if (scanFolder === folder && mUid === uid) {
-            const key = mainMessage.messageId || `${scanFolder}:${mUid}`;
-            if (!seenMessageKeys.has(key)) {
-              seenMessageKeys.add(key);
-              threadMessages.push(mainMessage);
-            }
-            continue;
-          }
+        for (const mUid of matchingUids.reverse()) {
+          if (threadMessages.length >= 9) break;
+          if (scanFolder === folder && mUid === uid) continue;
           const fullResp = await imap
-            .command(`UID FETCH ${mUid} (UID FLAGS BODY.PEEK[])`)
+            .command(`UID FETCH ${mUid} (UID FLAGS INTERNALDATE BODY.PEEK[])`)
             .catch(() => '');
-          const fLit = fullResp.match(/BODY\[\] \{(\d+)\}\r\n([\s\S]*)/i);
-          if (!fLit) continue;
-          const fLen = parseInt(fLit[1], 10);
-          const fMime = Buffer.from(fLit[2], 'latin1').subarray(0, fLen).toString('latin1');
-          const parsed = parseRawMimeMessage(fMime, mUid);
+          const item = splitFetchedMessage(fullResp);
+          if (!item) continue;
+          const parsed = parseRawMimeMessage(item.mime, mUid);
           parsed.folder = scanFolder;
-          parsed.isOutgoing =
-            /sent|enviados/i.test(scanFolder) ||
-            parsed.from.toLowerCase().includes(creds.email.toLowerCase());
-          const key = parsed.messageId || `${scanFolder}:${mUid}`;
+          parsed.receivedAt = item.receivedAt;
+          const address = (parsed.from.match(/<([^<>]+)>/)?.[1] ?? parsed.from).trim().toLowerCase();
+          parsed.isOutgoing = classifyFolder(scanFolder, '') === 'sent' || address === creds.email.toLowerCase();
+          const key = parsed.messageId ? normalizedMessageId(parsed.messageId) : `${scanFolder}:${mUid}`;
           if (!seenMessageKeys.has(key)) {
             seenMessageKeys.add(key);
             threadMessages.push(parsed);
@@ -872,10 +923,6 @@ export async function fetchImapMessageDetail(
       }
     }
 
-    if (threadMessages.length === 0) {
-      threadMessages.push(mainMessage);
-    }
-
     threadMessages.sort((a, b) => {
       const ta = new Date(a.date).getTime() || 0;
       const tb = new Date(b.date).getTime() || 0;
@@ -883,7 +930,7 @@ export async function fetchImapMessageDetail(
     });
 
     return {
-      message: threadMessages[threadMessages.length - 1] || mainMessage,
+      message: mainMessage,
       thread: threadMessages,
     };
   });
@@ -923,9 +970,16 @@ export async function moveImapMessage(
 ): Promise<void> {
   await withImap(creds, async (imap) => {
     await imap.command(`SELECT ${escapeImapString(sourceFolder)}`);
+    if (sourceFolder === targetFolder) return;
+    const capabilities = await imap.command('CAPABILITY');
+    if (/\bMOVE\b/i.test(capabilities)) {
+      await imap.command(`UID MOVE ${uid} ${escapeImapString(targetFolder)}`);
+      return;
+    }
+    if (!/\bUIDPLUS\b/i.test(capabilities)) throw new Error('El servidor IMAP no admite mover mensajes de forma segura.');
     await imap.command(`UID COPY ${uid} ${escapeImapString(targetFolder)}`);
-    await imap.command(`UID STORE ${uid} +FLAGS (\\Deleted)`);
-    await imap.command('EXPUNGE');
+    await imap.command(`UID STORE ${uid} +FLAGS.SILENT (\\Deleted)`);
+    await imap.command(`UID EXPUNGE ${uid}`);
   });
 }
 
@@ -936,8 +990,10 @@ export async function deleteImapMessage(
 ): Promise<void> {
   await withImap(creds, async (imap) => {
     await imap.command(`SELECT ${escapeImapString(folder)}`);
-    await imap.command(`UID STORE ${uid} +FLAGS (\\Deleted)`);
-    await imap.command('EXPUNGE');
+    const capabilities = await imap.command('CAPABILITY');
+    if (!/\bUIDPLUS\b/i.test(capabilities)) throw new Error('El servidor IMAP no admite eliminar un solo mensaje de forma segura.');
+    await imap.command(`UID STORE ${uid} +FLAGS.SILENT (\\Deleted)`);
+    await imap.command(`UID EXPUNGE ${uid}`);
   });
 }
 
@@ -1060,27 +1116,20 @@ export async function saveImapDraft(
 ): Promise<void> {
   const rawMime = buildMimeMessage(creds, payload);
   await withImap(creds, async (imap) => {
-    let saved = false;
     for (const candidate of ['INBOX.Drafts', 'Drafts', 'INBOX.Borradores', 'Borradores']) {
-      try {
-        await imap.command(`SELECT ${escapeImapString(candidate)}`);
-        await imap.append(candidate, '\\Seen \\Draft', rawMime);
-        saved = true;
-        break;
-      } catch {
-        // Try next Drafts folder name
-      }
+      if (!await imap.command(`SELECT ${escapeImapString(candidate)}`).catch(() => null)) continue;
+      // Do not retry APPEND in another folder if its result is uncertain.
+      await imap.append(candidate, '\\Seen \\Draft', rawMime);
+      return;
     }
-    if (!saved) {
-      await imap.append('INBOX', '\\Seen \\Draft', rawMime);
-    }
+    throw new Error('No se encontró la carpeta Borradores.');
   });
 }
 
 export async function sendSmtpEmail(
   creds: WebmailCredentials,
   payload: OutgoingEmailPayload,
-): Promise<void> {
+): Promise<{ sentCopySaved: boolean }> {
   const recipients = [
     ...payload.to.split(','),
     ...(payload.cc ? payload.cc.split(',') : []),
@@ -1102,8 +1151,15 @@ export async function sendSmtpEmail(
 
   const attemptSmtpSend = (host: string, port: number, implicitTls: boolean) =>
     new Promise<void>((resolve, reject) => {
+      const identity = process.env.WEBMAIL_SMTP_TLS_SERVERNAME || host;
+      const tlsOptions: tls.ConnectionOptions = {
+        servername: net.isIP(identity) ? undefined : identity,
+        checkServerIdentity: (_, cert) => tls.checkServerIdentity(identity, cert),
+        rejectUnauthorized: true,
+        minVersion: 'TLSv1.2',
+      };
       let activeSocket: net.Socket | tls.TLSSocket = implicitTls
-        ? tls.connect({ host, port, servername: host, rejectUnauthorized: false })
+        ? tls.connect({ host, port, ...tlsOptions })
         : net.connect({ host, port });
 
       let buf = '';
@@ -1115,6 +1171,7 @@ export async function sendSmtpEmail(
         | 'AUTH_PLAIN'
         | 'AUTH_LOGIN_USER'
         | 'AUTH_LOGIN_PASS'
+        | 'AUTH_LOGIN_RESULT'
         | 'MAIL_FROM'
         | 'RCPT_TO'
         | 'DATA_CMD'
@@ -1149,12 +1206,11 @@ export async function sendSmtpEmail(
 
         if (state === 'EHLO_INITIAL') {
           if (code >= 400) return fail(new Error(`Error SMTP (${code}): ${fullText}`));
-          if (/STARTTLS/i.test(fullText)) {
+          if (/^250[- ]STARTTLS(?:\s|$)/im.test(fullText)) {
             state = 'STARTTLS';
             sendLine('STARTTLS');
           } else {
-            state = 'AUTH_PLAIN';
-            sendLine(`AUTH PLAIN ${authPlain}`);
+            return fail(new Error('El servidor SMTP no ofrece STARTTLS.'));
           }
           return;
         }
@@ -1164,8 +1220,9 @@ export async function sendSmtpEmail(
           const plainSocket = activeSocket as net.Socket;
           plainSocket.removeAllListeners('data');
           plainSocket.removeAllListeners('error');
+          plainSocket.removeAllListeners('close');
           const tlsSocket = tls.connect(
-            { socket: plainSocket, servername: host, rejectUnauthorized: false },
+            { socket: plainSocket, ...tlsOptions },
             () => {
               upgradedToTls = true;
               state = 'EHLO_TLS';
@@ -1204,20 +1261,21 @@ export async function sendSmtpEmail(
         }
 
         if (state === 'AUTH_LOGIN_PASS') {
-          if (code === 334) {
-            sendLine(Buffer.from(creds.password, 'utf8').toString('base64'));
-            return;
-          }
-          if (code === 235) {
-            state = 'MAIL_FROM';
-            sendLine(`MAIL FROM:<${creds.email}>`);
-            return;
-          }
-          return fail(new Error(`Error de autenticación SMTP (${code}): ${fullText}`));
+          if (code !== 334) return fail(new Error(`Error de autenticación SMTP (${code}).`));
+          state = 'AUTH_LOGIN_RESULT';
+          sendLine(Buffer.from(creds.password, 'utf8').toString('base64'));
+          return;
+        }
+
+        if (state === 'AUTH_LOGIN_RESULT') {
+          if (code !== 235) return fail(new Error(`Error de autenticación SMTP (${code}).`));
+          state = 'MAIL_FROM';
+          sendLine(`MAIL FROM:<${creds.email}>`);
+          return;
         }
 
         if (state === 'MAIL_FROM') {
-          if (code >= 400) return fail(new Error(`Error MAIL FROM (${code}): ${fullText}`));
+          if (code !== 250) return fail(new Error(`Error MAIL FROM (${code}): ${fullText}`));
           state = 'RCPT_TO';
           rcptIdx = 0;
           sendLine(`RCPT TO:<${recipients[rcptIdx++]}>`);
@@ -1225,7 +1283,7 @@ export async function sendSmtpEmail(
         }
 
         if (state === 'RCPT_TO') {
-          if (code >= 400) return fail(new Error(`Error RCPT TO (${code}): ${fullText}`));
+          if (![250, 251, 252].includes(code)) return fail(new Error(`Error RCPT TO (${code}): ${fullText}`));
           if (rcptIdx < recipients.length) {
             sendLine(`RCPT TO:<${recipients[rcptIdx++]}>`);
           } else {
@@ -1244,7 +1302,7 @@ export async function sendSmtpEmail(
         }
 
         if (state === 'DATA_BODY') {
-          if (code >= 400) return fail(new Error(`Error enviando cuerpo SMTP (${code}): ${fullText}`));
+          if (code !== 250) return fail(new Error(`Respuesta SMTP inesperada tras DATA (${code}).`));
           state = 'QUIT';
           sendLine('QUIT');
           clearTimeout(timer);
@@ -1257,6 +1315,9 @@ export async function sendSmtpEmail(
 
       const attachListeners = (sock: net.Socket | tls.TLSSocket) => {
         sock.on('error', fail);
+        sock.once('close', () => {
+          if (state !== 'QUIT') fail(new Error('La conexión SMTP se cerró antes de confirmar el envío.'));
+        });
         sock.on('data', (chunk: Buffer) => {
           buf += chunk.toString('utf8');
           const lines = buf.split('\r\n');
@@ -1281,44 +1342,17 @@ export async function sendSmtpEmail(
       attachListeners(activeSocket);
     });
 
-  // Try implicit SSL (465) and STARTTLS (587) automatically
-  const candidateTargets: { host: string; port: number; implicitTls: boolean }[] = [
-    { host: creds.imapHost, port: 465, implicitTls: true },
-    { host: creds.imapHost, port: 587, implicitTls: false },
-    { host: creds.smtpHost, port: creds.smtpPort, implicitTls: creds.smtpPort === 465 },
-  ];
-
-  let lastSmtpErr: Error | null = null;
-  let sent = false;
-  const tried = new Set<string>();
-
-  for (const target of candidateTargets) {
-    const key = `${target.host}:${target.port}:${target.implicitTls}`;
-    if (tried.has(key)) continue;
-    tried.add(key);
-    try {
-      await attemptSmtpSend(target.host, target.port, target.implicitTls);
-      sent = true;
-      break;
-    } catch (err) {
-      lastSmtpErr = err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  if (!sent) {
-    throw lastSmtpErr || new Error('No se pudo enviar el correo por SMTP.');
-  }
+  // A connection loss after DATA leaves delivery uncertain. Never silently retry on another server.
+  await attemptSmtpSend(creds.smtpHost, creds.smtpPort, creds.smtpPort === 465);
 
   // Also save a copy in the cPanel IMAP Sent folder (INBOX.Sent or Sent)
-  await withImap(creds, async (imap) => {
+  const sentCopySaved = await withImap(creds, async (imap) => {
     for (const candidate of ['INBOX.Sent', 'Sent', 'INBOX.Enviados', 'Enviados']) {
-      try {
-        await imap.command(`SELECT ${escapeImapString(candidate)}`);
-        await imap.append(candidate, '\\Seen', rawMime);
-        break;
-      } catch {
-        // Try next Sent folder naming convention
-      }
+      if (!await imap.command(`SELECT ${escapeImapString(candidate)}`).catch(() => null)) continue;
+      await imap.append(candidate, '\\Seen', rawMime);
+      return true;
     }
-  }).catch(() => null);
+    return false;
+  }).catch(() => false);
+  return { sentCopySaved };
 }

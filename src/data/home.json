@@ -96,17 +96,17 @@
     "es": {
       "title": "Nuestro compromiso",
       "items": [
-        { "title": "Ética profesional", "desc": "Actuamos con la máxima integridad y transparencia en cada caso." },
-        { "title": "Visión estratégica", "desc": "Anticipamos riesgos para proteger sus intereses a largo plazo." },
-        { "title": "Resultados", "desc": "Enfoque implacable en alcanzar los objetivos de nuestros clientes." }
+        { "title": "Ética profesional", "desc": "Trabajamos con integridad y explicamos las opciones con claridad." },
+        { "title": "Visión estratégica", "desc": "Evaluamos riesgos y alternativas antes de recomendar un curso de acción." },
+        { "title": "Atención al cliente", "desc": "Alineamos la estrategia legal con las prioridades de cada cliente." }
       ]
     },
     "en": {
       "title": "Our commitment",
       "items": [
-        { "title": "Professional ethics", "desc": "We act with maximum integrity and transparency in every case." },
-        { "title": "Strategic vision", "desc": "We anticipate risks to protect your interests in the long term." },
-        { "title": "Results", "desc": "Relentless focus on achieving our clients' objectives." }
+        { "title": "Professional ethics", "desc": "We act with integrity and explain the available options clearly." },
+        { "title": "Strategic vision", "desc": "We assess risks and alternatives before recommending a course of action." },
+        { "title": "Client service", "desc": "We align our legal strategy with each client's priorities." }
       ]
     }
   },

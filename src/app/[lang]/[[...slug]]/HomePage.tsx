@@ -5,6 +5,7 @@ import about from '../../../data/about.json';
 import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
+import PracticeAreaLink from '../../components/PracticeAreaLink';
 
 const featuredOfficePhotos = ['sala-directorio', 'despacho-principal'];
 
@@ -13,8 +14,30 @@ type Props = {
   t: typeof translations;
 };
 
+const labels = {
+  es: {
+    heroTitle: 'Asesoría legal para empresas',
+    heroCopy: 'Asesoramos a empresas y clientes internacionales en asuntos corporativos, regulatorios y de resolución de controversias.',
+    contact: 'Solicitar una consulta',
+    about: 'Conozca el estudio',
+    practiceIntro: 'Encuentre el área que corresponde a su consulta.',
+    invitation: 'Conversemos sobre su consulta',
+    invitationCopy: 'Cuéntenos qué necesita y póngase en contacto con nuestro equipo en Lima.',
+  },
+  en: {
+    heroTitle: 'Legal counsel for businesses',
+    heroCopy: 'We advise businesses and international clients on corporate matters, regulation and dispute resolution.',
+    contact: 'Request a consultation',
+    about: 'Meet the firm',
+    practiceIntro: 'Find the practice area that best fits your needs.',
+    invitation: 'Let’s discuss your legal needs',
+    invitationCopy: 'Tell us what you need and get in touch with our team in Lima.',
+  },
+} satisfies Record<Language, Record<string, string>>;
+
 export default function HomePage({ lang, t }: Props) {
   const english = lang === 'en';
+  const copy = labels[lang];
   const commitment = home.commitment[lang];
   const facilities = about.instalaciones[lang];
   const featuredFacilities = featuredOfficePhotos.flatMap((photo) => {
@@ -36,25 +59,28 @@ export default function HomePage({ lang, t }: Props) {
         />
         <div aria-hidden="true" className="absolute inset-0 bg-black/70 md:bg-transparent md:bg-linear-to-r md:from-black/90 md:via-black/70 md:to-black/15" />
         <div className="site-container relative flex min-h-[calc(100dvh-var(--site-nav-height)-1px)] flex-col justify-center py-12 lg:py-16">
-          <h1 id="firm-advisory" className="max-w-[15ch] font-serif text-[clamp(2.55rem,5.1vw,4.65rem)] leading-[1.08] text-white">
-            {english ? 'Business legal advisory' : 'Asesoría legal empresarial'}
+          <p className="mb-4 flex items-center gap-3 text-xs font-semibold tracking-[0.13em] text-gold uppercase">
+            <span aria-hidden="true" className="h-px w-6 shrink-0 bg-gold" />
+            Faynshteyn Abogados &amp; Consultores
+          </p>
+          <h1 id="firm-advisory" className="max-w-[16ch] font-serif text-balance text-[clamp(2.55rem,5.1vw,4.65rem)] leading-[1.08] text-white">
+            {copy.heroTitle}
           </h1>
           <div className="mt-5 max-w-[33rem]">
-            <p className="text-base leading-relaxed text-white/95 sm:text-lg">
-              {english
-                ? 'We advise companies and international clients on corporate matters, regulation and dispute resolution.'
-                : 'Asesoramos a empresas y clientes internacionales en asuntos corporativos, regulatorios y de resolución de controversias.'}
-            </p>
+            <p className="text-base leading-relaxed text-white/95 sm:text-lg">{copy.heroCopy}</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link
                 href={`/${lang}/contactenos#consulta`}
-                className="inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+                className="button-primary border-gold bg-gold text-ink-deep hover:border-white hover:bg-white hover:text-ink-deep focus-visible:outline-white"
               >
-                {english ? 'Request a consultation' : 'Agendar una consulta'}
+                {copy.contact}
                 <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
               </Link>
-              <Link className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white hover:text-gold" href={`/${lang}/nosotros`}>
-                {english ? 'About the firm' : 'Conozca el estudio'}
+              <Link
+                className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white hover:text-gold focus-visible:outline-white"
+                href={`/${lang}/nosotros`}
+              >
+                {copy.about}
               </Link>
             </div>
           </div>
@@ -88,7 +114,7 @@ export default function HomePage({ lang, t }: Props) {
               </li>
             ))}
           </ul>
-          <Link className="text-link mt-4" href={`/${lang}/nosotros#about-facilities`}>
+          <Link className="text-link mt-4 focus-visible:outline-gold-dark" href={`/${lang}/nosotros#about-facilities`}>
             {english ? 'Explore the firm' : 'Conocer más del estudio'}
             <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
           </Link>
@@ -97,8 +123,11 @@ export default function HomePage({ lang, t }: Props) {
 
       <section aria-labelledby="home-practice-areas" className="site-container py-14 sm:py-20">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-          <h2 id="home-practice-areas" className="section-heading">{t['home.areas.title']}</h2>
-          <Link className="text-link" href={`/${lang}/areas`}>
+          <div>
+            <h2 id="home-practice-areas" className="section-heading">{t['home.areas.title']}</h2>
+            <p className="mt-2 max-w-2xl leading-relaxed">{copy.practiceIntro}</p>
+          </div>
+          <Link className="text-link focus-visible:outline-gold-dark" href={`/${lang}/areas`}>
             {t['home.areas.viewAll']}
             <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
           </Link>
@@ -106,13 +135,7 @@ export default function HomePage({ lang, t }: Props) {
         <ul className="grid border-b border-line lg:grid-cols-2 lg:gap-x-12">
           {home.practice_areas[lang].map(({ link, title, desc }) => (
             <li key={link} className="min-w-0 border-t border-line">
-              <Link href={`/${lang}${link}`} className="group grid h-full grid-cols-[minmax(0,1fr)_auto] items-start gap-4 py-5 transition-colors hover:text-ink sm:gap-6">
-                <div>
-                  <h3 className="font-serif text-xl leading-snug text-ink group-hover:underline group-hover:decoration-gold-dark group-hover:underline-offset-4 sm:text-2xl">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed">{desc}</p>
-                </div>
-                <ArrowRight aria-hidden="true" size={18} strokeWidth={1.5} className="mt-1 text-gold-dark" />
-              </Link>
+              <PracticeAreaLink variant="editorial" href={`/${lang}${link}`} title={title} description={desc} />
             </li>
           ))}
         </ul>
@@ -122,13 +145,29 @@ export default function HomePage({ lang, t }: Props) {
         <div className="site-container">
           <h2 id="home-commitment" className="section-heading">{commitment.title}</h2>
           <ul className="mt-7 grid gap-x-10 md:grid-cols-3">
-            {commitment.items.map(({ title, desc }) => (
+            {commitment.items.map(({ title, desc }, index) => (
               <li key={title} className="border-t border-gold-dark/35 py-5 sm:py-6">
+                <p aria-hidden="true" className="mb-2 text-xs font-semibold tracking-[0.12em] text-gold-dark">
+                  {String(index + 1).padStart(2, '0')}
+                </p>
                 <h3 className="font-serif text-xl leading-snug text-ink">{title}</h3>
                 <p className="mt-2 text-sm leading-relaxed">{desc}</p>
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="home-contact" className="site-container py-12 sm:py-16">
+        <div className="card-surface flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-l-4 border-l-gold-dark p-6 sm:p-9">
+          <div className="min-w-0">
+            <h2 id="home-contact" className="section-heading">{copy.invitation}</h2>
+            <p className="mt-2 max-w-2xl leading-relaxed">{copy.invitationCopy}</p>
+          </div>
+          <Link href={`/${lang}/contactenos#consulta`} className="button-primary focus-visible:outline-gold-dark">
+            {copy.contact}
+            <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} className="shrink-0" />
+          </Link>
         </div>
       </section>
     </>

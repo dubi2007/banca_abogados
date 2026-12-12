@@ -22,6 +22,8 @@ const errorMessages: Record<string, [string, string]> = {
   new_password: ['Use entre 12 y 128 caracteres para su nueva contraseña.', 'Use 12 to 128 characters for your new password.'],
   password_rejected: ['El servidor de correo rechazó la contraseña. Pruebe con una más segura.', 'The mail server rejected the password. Try a stronger one.'],
   password_change_denied: ['El servidor de correo rechazó el cambio. Contacte al administrador del correo.', 'The mail server denied the change. Contact your email administrator.'],
+  password_service_rejected: ['El servidor de correo no pudo guardar el cambio. Contacte al administrador del correo.', 'The mail server could not save the change. Contact your email administrator.'],
+  password_change_unconfirmed: ['No se pudo confirmar el cambio. Intente iniciar sesión con la contraseña nueva antes de solicitar otro código.', 'The change could not be confirmed. Try signing in with the new password before requesting another code.'],
   service: ['No se pudo completar la solicitud. Intente de nuevo más tarde.', 'The request could not be completed. Try again later.'],
 };
 
@@ -41,6 +43,7 @@ function RecoveryForm({
   const [complete, setComplete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const submitting = useRef(false);
   const codeInput = useRef<HTMLInputElement>(null);
   const completeStatus = useRef<HTMLParagraphElement>(null);
 
@@ -53,7 +56,7 @@ function RecoveryForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !available) return;
+    if (submitting.current || !available) return;
     setError('');
     const fields = new FormData(event.currentTarget);
     const submittedEmail = challenge ? email : String(fields.get('email')).trim();
@@ -81,6 +84,7 @@ function RecoveryForm({
       payload.mailbox = submittedEmail;
     }
 
+    submitting.current = true;
     setBusy(true);
     try {
       const response = await fetch('/api/webmail/recovery', {
@@ -102,6 +106,7 @@ function RecoveryForm({
     } catch {
       setError(errorMessage('service', lang));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

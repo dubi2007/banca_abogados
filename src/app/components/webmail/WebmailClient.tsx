@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, Loader2, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Language } from '../../../utils/i18n';
 import type { DnsMailDiagnostic } from '../../../utils/webmail';
 import {
@@ -77,45 +77,85 @@ export default function WebmailClient({ lang }: Props) {
     attachments: [],
   });
 
+  const currentFolder = useRef('INBOX');
+  const mailboxRequest = useRef<AbortController | null>(null);
+  const snapshot = useRef<{ folder: string; revision?: string; downloadedAt: number } | null>(null);
+  const backgroundFailures = useRef(0);
+  const messageRequest = useRef<AbortController | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+
   const loadFolder = useCallback(
-    async (folderPath: string, preserveSelection = false) => {
-      setMailboxLoading(preserveSelection ? 'refreshing' : 'opening');
-      setMailboxError('');
+    async (folderPath: string, preserveSelection = false, background = false) => {
+      if (background && (mailboxRequest.current || currentFolder.current !== folderPath)) return;
+      mailboxRequest.current?.abort();
+      const controller = new AbortController();
+      mailboxRequest.current = controller;
+      if (!background) {
+        setMailboxLoading(preserveSelection ? 'refreshing' : 'opening');
+        setMailboxError('');
+      }
       if (!preserveSelection) {
+        currentFolder.current = folderPath;
+        setActiveFolder(folderPath);
+        setMessages([]);
+        setTotalCount(0);
+        setUnseenCount(0);
+        setLastSyncedAt(null);
+        snapshot.current = null;
+        backgroundFailures.current = 0;
+        messageRequest.current?.abort();
+        setLoadingMessage(false);
         setSelectedUid(null);
         setSelectedMessage(null);
         setSelectedThread([]);
       }
+
+      const prior = snapshot.current;
+      // Periodically refresh all flags and folders even when the message count is unchanged.
+      const revision = background && prior?.folder === folderPath && Date.now() - prior.downloadedAt < 30_000
+        ? prior.revision
+        : undefined;
+      const query = new URLSearchParams({ folder: folderPath });
+      if (revision) query.set('revision', revision);
       try {
-        const res = await fetch(
-          `/api/webmail/messages?folder=${encodeURIComponent(folderPath)}`,
-          { cache: 'no-store' },
-        );
-        const data = await res.json();
+        const res = await fetch(`/api/webmail/messages?${query}`, {
+          cache: 'no-store',
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+        });
+        if (controller.signal.aborted || mailboxRequest.current !== controller) return;
         if (res.status === 401) {
           setAuthenticated(false);
           return;
         }
-        if (!res.ok) {
-          setMailboxError(data.error || 'Error cargando bandeja IMAP');
-          return;
-        }
+        const data = await res.json();
+        if (controller.signal.aborted || mailboxRequest.current !== controller) return;
+        if (!res.ok) throw new Error(data.error || 'IMAP');
+        const recovered = backgroundFailures.current >= 2;
+        backgroundFailures.current = 0;
+        if (recovered) setMailboxError('');
+        setLastSyncedAt(Date.now());
+        if (data.unchanged) return;
+        const actualFolder = data.activeFolder || folderPath;
+        currentFolder.current = actualFolder;
+        snapshot.current = { folder: actualFolder, revision: data.revision, downloadedAt: Date.now() };
         setFolders(data.folders || []);
-        setActiveFolder(data.activeFolder || folderPath);
+        setActiveFolder(actualFolder);
         setMessages(data.messages || []);
         setUnseenCount(data.unseen ?? 0);
         setTotalCount(data.total ?? 0);
-        if (data.dnsDiagnostic) {
-          setDnsDiagnostic(data.dnsDiagnostic);
-        }
+        if (data.dnsDiagnostic) setDnsDiagnostic(data.dnsDiagnostic);
       } catch {
-        setMailboxError(
-          english
-            ? 'Could not connect to the IMAP server.'
-            : 'No se pudo conectar con el servidor IMAP.',
-        );
+        if (controller.signal.aborted || mailboxRequest.current !== controller) return;
+        if (!background || ++backgroundFailures.current >= 2) {
+          setMailboxError(english
+            ? 'Mailbox sync failed. The last successful results may be out of date.'
+            : 'No se pudo sincronizar la bandeja. Los mensajes visibles pueden no estar actualizados.');
+        }
       } finally {
-        setMailboxLoading(null);
+        if (mailboxRequest.current === controller) {
+          mailboxRequest.current = null;
+          if (!background) setMailboxLoading(null);
+        }
       }
     },
     [english],
@@ -142,48 +182,51 @@ export default function WebmailClient({ lang }: Props) {
     };
   }, [loadFolder]);
 
-  // Background auto-sync every 8 seconds
   useEffect(() => {
     if (!authenticated) return;
-    const interval = window.setInterval(() => {
-      fetch(`/api/webmail/messages?folder=${encodeURIComponent(activeFolder)}`, {
-        cache: 'no-store',
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!data) return;
-          setFolders(data.folders || []);
-          setMessages(data.messages || []);
-          setUnseenCount(data.unseen ?? 0);
-          setTotalCount(data.total ?? 0);
-        })
-        .catch(() => null);
-
-      if (selectedUid !== null) {
-        fetch(
-          `/api/webmail/messages?folder=${encodeURIComponent(activeFolder)}&uid=${selectedUid}`,
-          { cache: 'no-store' },
-        )
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (data?.message) {
-              setSelectedMessage(data.message);
-              setSelectedThread(
-                Array.isArray(data.thread) && data.thread.length > 0
-                  ? data.thread
-                  : [data.message],
-              );
-            }
-          })
-          .catch(() => null);
+    let stopped = false;
+    let running = false;
+    let timer: number | undefined;
+    const stopTimer = () => window.clearTimeout(timer);
+    const run = async () => {
+      stopTimer();
+      if (stopped || running || document.visibilityState !== 'visible') return;
+      running = true;
+      try {
+        await loadFolder(currentFolder.current, true, true);
+      } finally {
+        running = false;
+        if (!stopped && document.visibilityState === 'visible') timer = window.setTimeout(run, 5_000);
       }
-    }, 8000);
-    return () => window.clearInterval(interval);
-  }, [authenticated, activeFolder, selectedUid]);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void run();
+      else stopTimer();
+    };
+    timer = window.setTimeout(run, 5_000);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onVisibility);
+    return () => {
+      stopped = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onVisibility);
+    };
+  }, [authenticated, loadFolder]);
+
+  useEffect(() => () => {
+    mailboxRequest.current?.abort();
+    messageRequest.current?.abort();
+  }, []);
 
   const handleLogout = async () => {
-    await fetch('/api/webmail/session', { method: 'DELETE' }).catch(() => null);
+    mailboxRequest.current?.abort();
+    messageRequest.current?.abort();
     setAuthenticated(false);
+    setMailboxLoading(null);
+    setLoadingMessage(false);
+    setLastSyncedAt(null);
+    await fetch('/api/webmail/session', { method: 'DELETE' }).catch(() => null);
     setSessionEmail('');
     setMessages([]);
     setSelectedMessage(null);
@@ -192,6 +235,9 @@ export default function WebmailClient({ lang }: Props) {
   };
 
   const openMessage = async (msg: ImapMessageSummary) => {
+    messageRequest.current?.abort();
+    const controller = new AbortController();
+    messageRequest.current = controller;
     setSelectedUid(msg.uid);
     setLoadingMessage(true);
     setSelectedMessage(null);
@@ -199,9 +245,10 @@ export default function WebmailClient({ lang }: Props) {
     try {
       const res = await fetch(
         `/api/webmail/messages?folder=${encodeURIComponent(activeFolder)}&uid=${msg.uid}`,
-        { cache: 'no-store' },
+        { cache: 'no-store', signal: controller.signal },
       );
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (res.ok && data.message) {
         setSelectedMessage(data.message);
         setSelectedThread(
@@ -219,9 +266,12 @@ export default function WebmailClient({ lang }: Props) {
         setMailboxError(data.error || 'No se pudo abrir el mensaje.');
       }
     } catch {
-      setMailboxError('Error al descargar el mensaje.');
+      if (!controller.signal.aborted) setMailboxError('Error al descargar el mensaje.');
     } finally {
-      setLoadingMessage(false);
+      if (messageRequest.current === controller) {
+        messageRequest.current = null;
+        setLoadingMessage(false);
+      }
     }
   };
 
@@ -341,23 +391,7 @@ export default function WebmailClient({ lang }: Props) {
   };
 
   const handleAfterSent = () => {
-    loadFolder(activeFolder, true);
-    if (selectedUid !== null) {
-      fetch(
-        `/api/webmail/messages?folder=${encodeURIComponent(activeFolder)}&uid=${selectedUid}`,
-        { cache: 'no-store' },
-      )
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.message) {
-            setSelectedMessage(d.message);
-            setSelectedThread(
-              Array.isArray(d.thread) && d.thread.length > 0 ? d.thread : [d.message],
-            );
-          }
-        })
-        .catch(() => null);
-    }
+    void loadFolder(currentFolder.current, true);
   };
 
   const filteredMessages = useMemo(() => {
@@ -416,6 +450,13 @@ export default function WebmailClient({ lang }: Props) {
           onRefresh={() => loadFolder(activeFolder, true)}
           onLogout={handleLogout}
         />
+
+        {lastSyncedAt !== null && (
+          <p className="mb-2 text-xs text-ink-muted">
+            {english ? 'Last synced: ' : 'Última sincronización: '}
+            {new Date(lastSyncedAt).toLocaleTimeString(english ? 'en-US' : 'es-PE')}
+          </p>
+        )}
 
         {dnsDiagnostic?.warning && (
           <div
