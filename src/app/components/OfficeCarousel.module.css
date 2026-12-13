@@ -1,0 +1,81 @@
+.carousel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+  max-width: 45rem;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 3rem;
+  flex: none;
+  color: var(--color-gold-dark);
+  cursor: pointer;
+}
+
+.deck {
+  position: relative;
+  width: 100%;
+  height: clamp(22rem, 70vw, 31rem);
+  touch-action: pan-y pinch-zoom;
+}
+
+.card {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 58%;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: var(--color-ink);
+  transform: scale(.88);
+  transform-origin: left;
+}
+
+.card:last-child {
+  left: auto;
+  right: 0;
+  transform-origin: right;
+}
+
+.card[data-active="true"] {
+  z-index: 1;
+  transform: scale(1);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+
+.map, .back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.5rem 1rem;
+  color: white;
+  background: linear-gradient(#000b, transparent 32%, transparent 44%, #000e);
+  cursor: pointer;
+}
+
+.back {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-end;
+  background: linear-gradient(#0002 40%, #000c);
+  font-weight: 700;
+  text-transform: uppercase;
+  padding-right: 21%;
+}
+
+.card:last-child .back { padding: 1.5rem 1rem 1.5rem 21%; }
+.card :is(a, button):focus-visible { outline: 3px solid var(--color-gold); outline-offset: -5px; }
+
+@media (max-width: 40rem) {
+  .card { width: 90%; }
+  .back { color: transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: transform 350ms ease, box-shadow 350ms ease; }
+}

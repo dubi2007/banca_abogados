@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import ClientCarousel from '../../components/ClientCarousel';
+import OfficeCarousel from '../../components/OfficeCarousel';
 import DirectoryFilters from '../../components/DirectoryFilters';
 import directory from '../../../data/directorio.json';
 import home from '../../../data/home.json';
@@ -138,6 +139,7 @@ export default function HomePage({ lang, t }: Props) {
         </div>
       </section>
 
+      <OfficeCarousel lang={lang} />
       <ClientCarousel english={english} />
 
       <section aria-labelledby="home-contact" className="site-container py-12 sm:py-16">

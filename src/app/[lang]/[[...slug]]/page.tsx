@@ -12,6 +12,8 @@ import sedes from '../../../data/sedes.json';
 import es from '../../../data/es.json';
 import en from '../../../data/en.json';
 import { buildWhatsAppHref } from '../../../utils/contact';
+import aboutStyles from './AboutPage.module.css';
+import OfficeCarousel from '../../components/OfficeCarousel';
 import DirectoryFilters from '../../components/DirectoryFilters';
 import NewsTabs from '../../components/NewsTabs';
 import ContactForm from '../../components/ContactForm';
@@ -219,48 +221,66 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
 }
 
 function AboutPage({ language, t }: { language: Language; t: typeof es }) {
-  const facilities = about.instalaciones[language];
+  const mission = about.mision[language];
+  const vision = about.vision[language];
 
   return (
     <>
-      <PageHero title={t['nav.about']} subtitle={t['header.subtitle.about']} image="/images/estudio/sala-directorio.webp" />
-      <section className="site-container py-10 sm:py-14">
-        <h2 className="section-heading">Faynshteyn Abogados &amp; Consultores</h2>
-        <p className="mt-4 max-w-4xl leading-relaxed">{about.historia[language]}</p>
-        <div className="mt-7 grid gap-4 sm:grid-cols-2">
-          {[about.mision[language], about.vision[language]].map(({ title, text }) => (
-            <article className="card-surface border-t-gold-dark p-5 sm:p-6" key={title}>
-              <h3 className="text-2xl leading-tight">{title}</h3>
-              <p className="mt-3 leading-relaxed">{text}</p>
-            </article>
-          ))}
+      <header className="on-dark relative isolate flex min-h-[clamp(21rem,29vw,30rem)] flex-col items-center justify-center bg-ink-deep px-6 pt-12 pb-24 text-center">
+        <Image src="/images/estudio/sala-directorio.webp" alt="" fill priority sizes="100vw"
+          className="-z-20 object-cover object-[center_44%]" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/75 via-black/55 to-black/80" />
+        <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
+          Faynshteyn Abogados &amp; Consultores
+        </p>
+        <h1 className="max-w-2xl font-sans text-[clamp(1.5rem,2.1vw,2.125rem)] leading-snug font-light text-balance text-white">
+          {t['header.subtitle.about']}
+        </h1>
+        <a href="#quienes-somos"
+          className="absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
+          {language === 'en' ? 'Who we are' : 'Quiénes somos'}
+          <ArrowDown aria-hidden="true" size={15} />
+        </a>
+      </header>
+
+      <section aria-labelledby="quienes-somos" className="site-container py-11 text-center">
+        <h2 id="quienes-somos" className="scroll-mt-[calc(var(--site-nav-height)+2rem)] font-sans text-lg font-extrabold tracking-wide text-gold-dark uppercase">
+          {t['nav.about']}
+        </h2>
+        <p className="mx-auto mt-2 max-w-2xl text-[0.9375rem] leading-snug text-pretty text-ink-muted">
+          {about.historia[language]}
+        </p>
+        <div className="mt-5 flex flex-col items-center gap-1">
+          <button type="button" disabled aria-describedby="brochure-status"
+            className="cursor-not-allowed text-sm font-semibold text-gold-dark uppercase underline underline-offset-4">
+            {language === 'en' ? 'Download brochure' : 'Descargar brochure'}
+          </button>
+          <span id="brochure-status" className="text-xs text-ink-muted">
+            {language === 'en' ? 'Coming soon' : 'Próximamente'}
+          </span>
         </div>
       </section>
-      <section aria-labelledby="about-facilities" className="border-t border-line bg-parchment py-10 sm:py-14">
-        <div className="site-container">
-          <h2 id="about-facilities" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{facilities.title}</h2>
-          <p className="mt-2 max-w-2xl leading-relaxed">{facilities.subtitle}</p>
-          <div className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {facilities.items.map(({ src, title, caption }) => (
-              <figure key={src} className="card-surface flex flex-col overflow-hidden">
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-line">
-                  <Image
-                    src={src}
-                    alt={title}
-                    fill
-                    sizes="(min-width: 1024px) 380px, (min-width: 640px) 48vw, 100vw"
-                    className="object-cover object-center"
-                  />
-                </div>
-                <figcaption className="border-t border-line p-4 sm:p-5">
-                  <h3 className="text-lg leading-snug text-ink">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed">{caption}</p>
-                </figcaption>
-              </figure>
-            ))}
+
+      <div className={aboutStyles.band}>
+        <div className={aboutStyles.values}>
+          <section className="md:text-right">
+            <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{mission.title}</h2>
+            <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:mr-0" />
+            <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{mission.text}</p>
+          </section>
+          <div className={aboutStyles.brand}>
+            <Image src="/images/intro/logo_fondo_transparente.png" alt="Faynshteyn Abogados & Consultores"
+              width={150} height={134} className="h-auto w-24" />
+            <span aria-hidden="true" className="font-serif text-lg tracking-wider text-ink uppercase">Faynshteyn</span>
+            <span aria-hidden="true" className="text-[0.65rem] tracking-widest text-gold-dark uppercase">Abogados &amp; Consultores</span>
           </div>
+          <section className="md:text-left">
+            <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{vision.title}</h2>
+            <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:ml-0" />
+            <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{vision.text}</p>
+          </section>
         </div>
-      </section>
+      </div>
     </>
   );
 }
@@ -293,9 +313,10 @@ function OfficeList({ language }: { language: Language }) {
         </div>
       </header>
 
-      <section aria-labelledby="office-locations" className="site-container py-12 sm:py-16">
+      <OfficeCarousel lang={language} />
+      <section aria-labelledby="office-contact" className="site-container py-12 sm:py-16">
         <div data-area-animate="section" className="mb-8 max-w-2xl">
-          <h2 id="office-locations" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Locations and contact details' : 'Ubicaciones y contacto'}</h2>
+          <h2 id="office-contact" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Locations and contact details' : 'Ubicaciones y contacto'}</h2>
           <p className="mt-3 text-base leading-relaxed">{english ? 'Contact either office to arrange a visit or consultation.' : 'Comuníquese con la sede de su preferencia para coordinar una visita o consulta.'}</p>
         </div>
         <div className="grid gap-8 md:grid-cols-2 xl:gap-14">
