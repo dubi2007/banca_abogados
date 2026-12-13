@@ -115,12 +115,12 @@
     align-items: center;
   }
 
-  [data-directory-select="preview"] {
+  [data-directory-select] {
     justify-content: center;
     padding-inline: 2rem;
   }
 
-  [data-directory-select="preview"]::picker-icon {
+  [data-directory-select]::picker-icon {
     display: none;
   }
 

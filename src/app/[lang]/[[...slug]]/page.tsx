@@ -1,3 +1,4 @@
+import { newsEnabled } from './features';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -26,7 +27,7 @@ import PracticeAreas from './PracticeAreas';
 
 type Props = { params: Promise<{ lang: string; slug?: string[] }> };
 const langs = ['es', 'en'] as const;
-const paths = ['', 'areas', 'nosotros', 'sedes', 'directorio', 'productos-legales', 'novedades', 'contactenos'];
+const paths = ['', 'areas', 'nosotros', 'sedes', 'directorio', 'productos-legales', ...(newsEnabled ? ['novedades'] : []), 'contactenos'];
 
 export function generateStaticParams() {
   const result: { lang: Language; slug: string[] }[] = [];
@@ -58,36 +59,10 @@ export default async function RoutePage({ params }: Props) {
       return <MemberProfile member={member} language={language} />;
     }
 
-    return (
-      <PracticeMotion key="directory">
-        <header className="on-dark relative isolate overflow-hidden bg-ink-deep text-white">
-          <div data-area-animate="hero-image" aria-hidden="true" className="absolute inset-0">
-            <Image src="/images/estudio/despacho-ejecutivo.webp" alt="" fill priority sizes="100vw" className="object-cover object-[60%_center] md:object-center" />
-          </div>
-          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/95 via-black/60 to-black/30 sm:bg-linear-to-r sm:from-black/90 sm:via-black/65 sm:to-black/15" />
-          <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col items-start justify-end py-10 sm:py-14">
-            <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
-              <span aria-hidden="true" className="w-10 border-t border-gold" />
-              {language === 'en' ? 'The firm' : 'El estudio'}
-            </p>
-            <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.7rem,6.5vw,5rem)] leading-[1.04] text-white">
-              {language === 'en' ? 'Our team' : 'Nuestro equipo'}
-            </h1>
-            <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">{t['header.subtitle.directory']}</p>
-            <div data-area-animate="hero-action" className="mt-5">
-              <a data-area-action="down" href="#directory-team" className="inline-flex min-h-11 items-center gap-3 border-b border-gold text-sm font-semibold text-white hover:text-gold">
-                {language === 'en' ? 'Explore the directory' : 'Explorar el directorio'}
-                <ArrowDown aria-hidden="true" size={16} strokeWidth={1.5} />
-              </a>
-            </div>
-          </div>
-        </header>
-        <DirectoryFilters data={directory} lang={language} />
-      </PracticeMotion>
-    );
+    return <DirectoryFilters data={directory} lang={language} />;
   }
 
-  if (section === 'novedades') {
+  if (newsEnabled && section === 'novedades') {
     return (
       <>
         <PageHero title={news[language].title} subtitle={t['header.subtitle.news']} image="/images/headers/novedades.webp" />

@@ -1,3 +1,4 @@
+import { newsEnabled } from './features';
 import Link from 'next/link';
 import contact from '../../../data/contact.json';
 import es from '../../../data/es.json';
@@ -26,7 +27,7 @@ export default async function SiteLayout({
     { path: 'sedes', label: t['nav.locations'] },
     { path: 'directorio', label: t['nav.directory'] },
     { path: 'productos-legales', label: t['nav.products'] },
-    { path: 'novedades', label: t['nav.news'] },
+    ...(newsEnabled ? [{ path: 'novedades', label: t['nav.news'] }] : []),
     { path: 'webmail', label: t['nav.webmail'] },
     { path: 'contactenos', label: t['nav.contact'] },
   ];

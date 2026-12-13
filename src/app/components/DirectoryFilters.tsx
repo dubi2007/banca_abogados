@@ -35,70 +35,65 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
   const count = english
     ? (members.length === 1 ? 'profile' : 'profiles')
     : (members.length === 1 ? 'perfil' : 'perfiles');
-  const field = 'min-h-11 min-w-0 w-full rounded-md border border-line bg-paper px-3 py-2 text-base font-normal text-ink';
+  const Title = preview ? 'h2' : 'h1';
+  const field = 'min-h-11 min-w-0 w-full rounded-lg border px-3 py-2 text-base font-normal hover:border-gold ' +
+    (preview ? 'border-line bg-paper text-ink shadow-sm' : 'border-white/65 bg-black/35 text-white focus-visible:outline-gold');
   const clearLabel = english ? 'Clear filters' : 'Limpiar filtros';
 
-  const nameField = (
-    <label className={preview ? 'relative mt-1 sm:col-span-3' : 'grid min-w-0 gap-2 text-sm font-semibold text-ink'}>
-      <span className={preview ? 'sr-only' : undefined}>{english ? 'Name' : 'Nombre'}</span>
-      <span className="relative block">
-        <Search size={18} strokeWidth={1.5} aria-hidden="true"
-          className={'pointer-events-none absolute top-1/2 -translate-y-1/2 text-gold-dark ' + (preview ? 'right-5' : 'left-3')} />
-        <input
-          type="search"
-          aria-controls="directory-results"
-          className={field + (preview ? ' h-16 pr-12 pl-5 shadow-md placeholder:text-ink-muted' : ' pl-9')}
-          placeholder={preview ? (english ? 'Looking for someone in particular?' : '¿Busca a alguien en especial?') : (english ? 'Find by name' : 'Buscar por nombre')}
-          value={filters.name}
-          onChange={(event) => setFilters((previous) => ({ ...previous, name: event.target.value }))}
-        />
-      </span>
-    </label>
-  );
-
   return (
-    <section aria-labelledby="directory-team" className="site-container py-12 sm:py-16">
-      {preview ? (
-        <header className="mb-8 text-center">
-          <h2 id="directory-team" className="font-sans text-3xl font-extrabold tracking-tight text-ink uppercase sm:text-4xl">
-            <span className="block text-base font-semibold tracking-widest text-gold-dark">{english ? 'Our' : 'Nuestro'} </span>
-            {english ? 'Directory' : 'Directorio'}
-          </h2>
-          <p className="mt-3 text-ink-muted">
-            {english ? 'Find a professional by name, practice area or office.' : 'Encuentre a un profesional por nombre, área de práctica o sede.'}
-          </p>
-        </header>
-      ) : (
-        <div data-area-animate="section" className="mb-6">
-          <h2 id="directory-team" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Team directory' : 'Directorio de profesionales'}</h2>
-        </div>
-      )}
-      <div data-area-animate="section" className={preview ? 'mx-auto max-w-2xl' : 'rounded-xl border border-line bg-parchment p-4 sm:p-6'}>
+    <section aria-labelledby="directory-team" className={preview ? 'site-container py-12 sm:py-16' : 'pb-16'}>
+      <header className={preview ? 'text-center' : 'on-dark relative isolate bg-ink-deep px-5 py-16 text-center text-white sm:py-20'}>
+        {!preview && (
+          <>
+            <Image src="/images/estudio/sala-conferencias.webp" fill priority alt="" sizes="100vw"
+              className="-z-20 object-cover object-[center_54%]" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/85 via-black/60 to-black/75" />
+            <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-10 border-l border-gold" />
+          </>
+        )}
+        <Title id="directory-team" className={`scroll-mt-[calc(var(--site-nav-height)+1rem)] font-sans text-3xl font-extrabold tracking-tight uppercase sm:text-4xl ${preview ? 'text-ink' : 'text-white'}`}>
+          <span className={`block text-base font-semibold tracking-widest ${preview ? 'text-gold-dark' : 'text-gold'}`}>{english ? 'Our' : 'Nuestro'} </span>
+          {english ? 'Directory' : 'Directorio'}
+        </Title>
+        <p className={preview ? 'mt-3 text-ink-muted' : 'mt-2 text-sm text-white sm:text-base'}>
+          {english ? 'Find a professional by name, practice area or office.' : 'Encuentre a un profesional por nombre, área de práctica o sede.'}
+        </p>
         <div role="search" aria-label={english ? 'Directory filters' : 'Filtros del directorio'}
-          className={preview ? 'grid gap-2 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_1fr]'}>
-          {!preview && nameField}
+          className={`mx-auto grid gap-2 sm:grid-cols-3 ${preview ? 'mt-8 max-w-2xl' : 'mt-6 max-w-xl'}`}>
           {selects.map(({ key, label, options }) => (
-            <div key={key} className="relative grid min-w-0 gap-2">
-              <label htmlFor={'directory-filter-' + key} className={preview ? 'sr-only' : 'text-sm font-semibold text-ink'}>{label}</label>
+            <div key={key} className="relative grid min-w-0">
+              <label htmlFor={'directory-filter-' + key} className="sr-only">{label}</label>
               <select
-                data-directory-select={preview ? "preview" : "full"}
+                data-directory-select={preview ? 'preview' : 'full'}
                 id={'directory-filter-' + key}
                 aria-controls="directory-results"
-                className={preview ? field + ' h-13 cursor-pointer appearance-none pr-9 text-center shadow-sm hover:border-gold' : field}
+                className={field + ' cursor-pointer appearance-none pr-9 text-center ' + (preview ? 'h-13' : 'h-12')}
                 value={filters[key]}
                 onChange={(event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }))}
               >
-                {options.map((option) => <option value={option.id} key={option.id}>{preview && option.id === 'todos' ? label : option[lang]}</option>)}
+                {options.map((option) => <option className="bg-paper text-ink" value={option.id} key={option.id}>{option.id === 'todos' ? label : option[lang]}</option>)}
               </select>
-              {preview && <ChevronDown aria-hidden="true" size={17} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-gold-dark" />}
+              <ChevronDown aria-hidden="true" size={17} className={`pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 ${preview ? 'text-gold-dark' : 'text-gold'}`} />
             </div>
           ))}
-          {preview && nameField}
+          <label className="relative sm:col-span-3">
+            <span className="sr-only">{english ? 'Name' : 'Nombre'}</span>
+            <Search size={18} strokeWidth={1.5} aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 right-5 -translate-y-1/2 ${preview ? 'text-gold-dark' : 'text-gold'}`} />
+            <input
+              type="search"
+              aria-controls="directory-results"
+              className={field + ' pr-12 pl-5 ' + (preview ? 'h-16 shadow-md placeholder:text-ink-muted' : 'h-14 placeholder:text-white/90')}
+              placeholder={english ? 'Looking for someone in particular?' : '¿Busca a alguien en especial?'}
+              value={filters.name}
+              onChange={(event) => setFilters((previous) => ({ ...previous, name: event.target.value }))}
+            />
+          </label>
         </div>
-      </div>
+      </header>
 
-      <div hidden={preview && !active}>
-        <div className="mt-4 mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-6">
+      <div hidden={preview && !active} className={preview ? undefined : 'site-container'}>
+        <div className={active ? 'my-4 flex min-h-11 flex-wrap items-center justify-between gap-x-6' : 'sr-only'}>
           <p role="status" aria-atomic="true" className="text-sm text-ink-muted">{members.length} {count}</p>
           {active && (
             <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold-dark hover:text-ink hover:underline">
@@ -113,8 +108,30 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
             {english ? 'No matching profiles. Try a different name or clear the filters.' : 'No encontramos perfiles. Pruebe con otro nombre o limpie los filtros.'}
           </p>
         ) : (
-          <ul id="directory-results" className="grid border-b border-line lg:grid-cols-2 lg:gap-x-10 xl:gap-x-14">
+          <ul id="directory-results" className={preview ? 'grid border-b border-line lg:grid-cols-2 lg:gap-x-10 xl:gap-x-14' :
+            'mx-auto mt-10 grid max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6'}>
             {members.map((member, index) => {
+              if (!preview) {
+                return (
+                  <li key={member.id} className="min-w-0">
+                    <Link href={`/${lang}/directorio/${member.id}`}
+                      className="group relative flex aspect-[2/3] min-h-64 items-end overflow-hidden rounded-md bg-neutral-300 focus-visible:outline-gold-dark">
+                      {member.image ? (
+                        <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 182px, (min-width: 640px) 32vw, 47vw"
+                          className="object-cover object-top motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105 group-focus-visible:scale-105" />
+                      ) : (
+                        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-parchment to-line pb-20 font-serif text-5xl text-gold-dark">
+                          {initialsFor(member.name)}
+                        </span>
+                      )}
+                      <div className="relative w-full bg-linear-to-t from-black via-black/80 to-transparent px-2 pt-16 pb-5 text-center">
+                        <h2 className="font-sans text-sm leading-tight font-extrabold text-balance text-white uppercase group-hover:text-gold group-focus-visible:text-gold [overflow-wrap:anywhere]">{member.name}</h2>
+                        <p className="mt-1 text-[0.6875rem] leading-tight font-medium text-balance text-white uppercase">{member.role[lang]}</p>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              }
               const area = data.filters.areas.find(({ id }) => id === member.area)?.[lang];
               const location = data.filters.locations.find(({ id }) => id === member.location)?.[lang];
               return (
