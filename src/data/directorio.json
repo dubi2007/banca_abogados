@@ -72,18 +72,13 @@
       },
       {
         "id": "lima",
-        "es": "Lima",
-        "en": "Lima"
+        "es": "Lima, Perú",
+        "en": "Lima, Peru"
       },
       {
-        "id": "arequipa",
-        "es": "Arequipa",
-        "en": "Arequipa"
-      },
-      {
-        "id": "trujillo",
-        "es": "Trujillo",
-        "en": "Trujillo"
+        "id": "usa",
+        "es": "Estados Unidos",
+        "en": "United States"
       }
     ]
   },

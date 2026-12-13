@@ -98,3 +98,55 @@
 @utility form-field {
   @apply w-full min-w-0 border-b border-[#8d8980] bg-transparent py-3 text-base text-ink placeholder:text-ink-muted;
 }
+
+[data-directory-select] {
+  --directory-radius: 0.5rem;
+  border-radius: var(--directory-radius);
+  outline-offset: 0;
+}
+
+@supports (appearance: base-select) {
+  [data-directory-select],
+  [data-directory-select]::picker(select) {
+    appearance: base-select;
+  }
+
+  [data-directory-select] {
+    align-items: center;
+  }
+
+  [data-directory-select="preview"] {
+    justify-content: center;
+    padding-inline: 2rem;
+  }
+
+  [data-directory-select="preview"]::picker-icon {
+    display: none;
+  }
+
+  [data-directory-select]::picker(select) {
+    margin-block: 0.375rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--directory-radius);
+    background: var(--color-paper);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 10%);
+  }
+
+  [data-directory-select] option {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: calc(var(--directory-radius) - 0.25rem);
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  [data-directory-select] option:is(:hover, :focus-visible) {
+    background: var(--color-parchment);
+  }
+
+  [data-directory-select] option:checked {
+    background: var(--color-gold-dark);
+    color: var(--color-paper);
+  }
+}

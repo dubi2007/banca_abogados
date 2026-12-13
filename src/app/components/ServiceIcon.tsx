@@ -1,4 +1,5 @@
 import {
+  Copyright, HardHat, Coins, ChartNoAxesCombined,
   Anchor, Banknote, BriefcaseBusiness, Building2, Calculator, ClipboardCheck, Code,
   Construction, Cpu, FileText, Fish, Flame, Gavel, Globe, GraduationCap, Handshake,
   HeartPulse, Hotel, Landmark, Layers, Leaf, Lightbulb, LockKeyhole, Map, Megaphone,
@@ -7,6 +8,10 @@ import {
 } from 'lucide-react';
 
 const icons: Record<string, LucideIcon> = {
+  copyright: Copyright,
+  worker: HardHat,
+  coins: Coins,
+  growth: ChartNoAxesCombined,
   anchor: Anchor,
   bank: Banknote,
   bolt: Zap,

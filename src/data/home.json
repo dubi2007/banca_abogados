@@ -65,13 +65,13 @@
         "id": "sedes",
         "image": "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=1600&q=80",
         "es": {
-          "title": "Presencia Nacional",
-          "subtitle": "Ubicaciones estratégicas en Lima, Arequipa y Trujillo para estar más cerca de usted.",
+          "title": "Presencia internacional",
+          "subtitle": "Nuestras sedes están en Lima, Perú, y Delray Beach, Estados Unidos.",
           "ctaText": "NUESTRAS SEDES"
         },
         "en": {
-          "title": "National Presence",
-          "subtitle": "Strategic locations in Lima, Arequipa, and Trujillo to be closer to you.",
+          "title": "International presence",
+          "subtitle": "Our offices are in Lima, Peru, and Delray Beach, United States.",
           "ctaText": "OUR OFFICES"
         },
         "ctaHref": "/es/sedes"
@@ -115,7 +115,7 @@
       "title": "PREGUNTAS FRECUENTES",
       "items": [
         { "q": "¿Cómo solicito una consulta inicial?", "a": "Puede contactarnos a través de nuestro formulario en línea, por teléfono o visitando nuestras sedes. Estaremos encantados de agendar una reunión presencial o virtual." },
-        { "q": "¿En qué áreas geográficas operan?", "a": "Contamos con presencia nacional en las principales ciudades del Perú y una red de aliados estratégicos a nivel internacional." },
+        { "q": "¿En qué áreas geográficas operan?", "a": "Contamos con sedes en Lima (Perú) y Delray Beach, Florida (Estados Unidos)." },
         { "q": "¿Brindan asesoría para empresas extranjeras?", "a": "Sí, nos especializamos en derecho corporativo internacional y ayudamos a empresas extranjeras a establecerse y operar legalmente en el país." }
       ]
     },
@@ -123,7 +123,7 @@
       "title": "FREQUENTLY ASKED QUESTIONS",
       "items": [
         { "q": "How do I request an initial consultation?", "a": "You can contact us through our online form, by phone, or by visiting our offices. We will be happy to schedule a face-to-face or virtual meeting." },
-        { "q": "In which geographic areas do you operate?", "a": "We have a national presence in the main cities of Peru and a network of strategic allies at an international level." },
+        { "q": "In which geographic areas do you operate?", "a": "We have offices in Lima, Peru, and Delray Beach, Florida, USA." },
         { "q": "Do you provide advice for foreign companies?", "a": "Yes, we specialize in international corporate law and help foreign companies establish and operate legally in the country." }
       ]
     }
@@ -148,16 +148,116 @@
   },
   "practice_areas": {
     "es": [
-      { "icon": "briefcase", "title": "Derecho Corporativo", "desc": "Asesoramiento legal integral para el desarrollo y operaciones de su empresa.", "link": "/areas/derecho-corporativo" },
-      { "icon": "handshake", "title": "Fusiones y Adquisiciones", "desc": "Asesoría en procesos de reestructuración, compras y fusiones corporativas.", "link": "/areas/fusiones-adquisiciones" },
-      { "icon": "scale", "title": "Litigios", "desc": "Representación experta en controversias civiles, comerciales y corporativas.", "link": "/areas/litigios" },
-      { "icon": "calculator", "title": "Derecho Tributario", "desc": "Planificación fiscal estratégica y cumplimiento normativo para empresas.", "link": "/areas/derecho-tributario" }
+      {
+        "icon": "building",
+        "title": "Derecho Corporativo",
+        "desc": "Asesoramiento integral a empresas nacionales e internacionales en constitución, fusiones, adquisiciones y reestructuraciones societarias.",
+        "link": "/areas/derecho-corporativo"
+      },
+      {
+        "icon": "coins",
+        "title": "Derecho Tributario",
+        "desc": "Planificación fiscal estratégica, cumplimiento tributario y defensa ante SUNAT y el Tribunal Fiscal.",
+        "link": "/areas/derecho-tributario"
+      },
+      {
+        "icon": "worker",
+        "title": "Laboral y Seguridad Social",
+        "desc": "Asesoría integral en relaciones laborales, negociaciones colectivas, SUNAFIL y prevención de contingencias.",
+        "link": "/areas/laboral"
+      },
+      {
+        "icon": "copyright",
+        "title": "Propiedad Intelectual",
+        "desc": "Registro y defensa de marcas, patentes y derechos de autor ante Indecopi y organismos internacionales.",
+        "link": "/areas/propiedad-intelectual"
+      },
+      {
+        "icon": "building-gov",
+        "title": "Litigios",
+        "desc": "Representación legal estratégica ante tribunales civiles, comerciales y constitucionales en todo el Perú.",
+        "link": "/areas/litigios"
+      },
+      {
+        "icon": "shield",
+        "title": "Competencia y Barreras Burocráticas",
+        "desc": "Defensa y asesoría en materia de libre competencia, prácticas anticompetitivas, control de concentraciones e Indecopi.",
+        "link": "/areas/competencia"
+      },
+      {
+        "icon": "globe",
+        "title": "Comercio Exterior",
+        "desc": "Asesoría en operaciones de comercio internacional, regulación aduanera, tratados de libre comercio (TLC) y resolución de controversias.",
+        "link": "/areas/comercio-exterior"
+      },
+      {
+        "icon": "bank",
+        "title": "Mercado de Capitales y Regulación Bancaria",
+        "desc": "Emisiones de valores, regulación bancaria (SBS), fondos de inversión y cumplimiento financiero.",
+        "link": "/areas/mercado-capitales"
+      },
+      {
+        "icon": "growth",
+        "title": "Financiamiento de Proyectos y Sindicaciones",
+        "desc": "Estructuración de financiamientos de proyectos (Project Finance), créditos sindicados y emisiones de bonos.",
+        "link": "/areas/financiamiento-proyectos"
+      }
     ],
     "en": [
-      { "icon": "briefcase", "title": "Corporate Law", "desc": "Comprehensive legal advice for the development and operations of your company.", "link": "/areas/derecho-corporativo" },
-      { "icon": "handshake", "title": "Mergers & Acquisitions", "desc": "Advisory in corporate restructuring, acquisitions, and mergers processes.", "link": "/areas/fusiones-adquisiciones" },
-      { "icon": "scale", "title": "Litigation", "desc": "Expert representation in civil, commercial, and corporate disputes.", "link": "/areas/litigios" },
-      { "icon": "calculator", "title": "Tax Law", "desc": "Strategic tax planning and regulatory compliance for businesses.", "link": "/areas/derecho-tributario" }
+      {
+        "icon": "building",
+        "title": "Corporate Law",
+        "desc": "Comprehensive advisory for national and international companies on incorporation and M&A.",
+        "link": "/areas/derecho-corporativo"
+      },
+      {
+        "icon": "coins",
+        "title": "Tax Law",
+        "desc": "Strategic tax planning, compliance, and defense before SUNAT and the Tax Court.",
+        "link": "/areas/derecho-tributario"
+      },
+      {
+        "icon": "worker",
+        "title": "Employment and Social Security",
+        "desc": "Comprehensive advisory on labor relations, collective bargaining, and SUNAFIL compliance.",
+        "link": "/areas/laboral"
+      },
+      {
+        "icon": "copyright",
+        "title": "Intellectual Property",
+        "desc": "Registration and defense of trademarks and patents before Indecopi and international bodies.",
+        "link": "/areas/propiedad-intelectual"
+      },
+      {
+        "icon": "building-gov",
+        "title": "Litigation",
+        "desc": "Strategic legal representation in civil, commercial, and constitutional courts across Peru.",
+        "link": "/areas/litigios"
+      },
+      {
+        "icon": "shield",
+        "title": "Competition and Bureaucratic Barriers",
+        "desc": "Defense and advisory on free competition, anti-competitive practices, and merger control.",
+        "link": "/areas/competencia"
+      },
+      {
+        "icon": "globe",
+        "title": "Foreign Trade",
+        "desc": "Advisory on international trade operations, customs regulations, and Free Trade Agreements (FTA).",
+        "link": "/areas/comercio-exterior"
+      },
+      {
+        "icon": "bank",
+        "title": "Capital Markets and Banking Regulation",
+        "desc": "Securities issuances, banking regulation (SBS), and investment funds compliance.",
+        "link": "/areas/mercado-capitales"
+      },
+      {
+        "icon": "growth",
+        "title": "Project Finance and Syndicated Loans",
+        "desc": "Structuring of project finance, syndicated loans, and bond issuances.",
+        "link": "/areas/financiamiento-proyectos"
+      }
     ]
   }
 }

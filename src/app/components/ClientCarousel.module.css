@@ -1,0 +1,39 @@
+.viewport {
+  container-type: inline-size;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  animation: circulate 24s linear infinite;
+}
+
+.track li {
+  width: 100cqw;
+}
+
+@media (min-width: 40rem) {
+  .track li { width: 50cqw; }
+}
+
+@media (min-width: 64rem) {
+  .track li { width: calc(100cqw / 3); }
+}
+
+@keyframes circulate {
+  to { transform: translateX(-50%); }
+}
+
+@media (hover: hover) {
+  .viewport:hover .track { animation-play-state: paused; }
+}
+
+.track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track:not([data-paused]) { animation-play-state: paused; }
+}

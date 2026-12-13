@@ -1,16 +1,31 @@
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import type { AreaItem } from '../../types';
+import styles from './PracticeAreaLink.module.css';
 import ServiceIcon from './ServiceIcon';
 
 type Props = Pick<AreaItem, 'title' | 'description'> & {
   href: string;
   icon?: string;
   heading?: 'h2' | 'h3';
-  variant?: 'card' | 'editorial';
+  variant?: 'card' | 'editorial' | 'featured';
 };
 
 export default function PracticeAreaLink({ title, description, href, icon, heading: Heading = 'h3', variant = 'card' }: Props) {
+  if (variant === 'featured') {
+    return (
+      <Link href={href} className={styles.featured}>
+        <div className={styles.front}>
+          {icon && <ServiceIcon name={icon} />}
+          <Heading>{title}</Heading>
+        </div>
+        <div className={styles.description}>
+          <p>{description}</p>
+        </div>
+      </Link>
+    );
+  }
+
   if (variant === 'editorial') {
     return (
       <Link href={href} className="group grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-5 sm:py-6">
