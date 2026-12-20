@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 const creds = { email: 'fixture@faynshteynjuridico.com' };
+test('cPanel diagnostics log only fixed hints and preserve the denial status', async (t) => {
+  const { checkCPanelEmailAccess, resetRecoveryMailboxPassword } = await import('../src/utils/webmailRecovery.ts');
+  const config = { cPanel: 'https://cpanel.example.org:2083', cPanelAuth: 'cpanel test:secret-value' };
+  const responses = [
+    Response.json({ errors: ['Invalid API token secret-value'] }, { status: 403 }),
+    new Response('<html>ModSecurity ' + creds.email, { status: 403, headers: { 'Content-Type': 'text/html' } }),
+    new Response('x'.repeat(8192) + 'Invalid credentials', { status: 401 }),
+    new Response(null, { status: 403 }),
+  ];
+  t.mock.method(globalThis, 'fetch', async () => responses.shift());
+  const logs = [];
+  t.mock.method(console, 'error', (...args) => logs.push(args.join(' ')));
+  t.mock.method(console, 'info', () => {});
+  for (const expected of ['json hint=token (HTTP 403)', 'html hint=filter (HTTP 403)',
+    'text hint=unknown (HTTP 401)', 'other hint=no-body (HTTP 403)']) {
+    if (logs.length === 1) await checkCPanelEmailAccess(config);
+    else assert.equal(await resetRecoveryMailboxPassword(config, creds.email, 'private-password'), 'denied');
+    assert.ok(logs.at(-1).endsWith(expected));
+  }
+  assert.doesNotMatch(logs.join(' '), /secret-value|fixture@|private-password|ModSecurity|Invalid credentials/);
+});
+
 test('recovery stops before Resend if the mailbox has no verified address or is throttled', async (t) => {
   const { sendWebmailRecoveryCode } = await import('../src/utils/webmailRecovery.ts');
   const config = { secret: 'test-secret', redis: 'https://redis.example.org', redisToken: 'test' };

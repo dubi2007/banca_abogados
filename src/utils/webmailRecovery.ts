@@ -96,6 +96,42 @@ function accountKey(config: RecoveryConfig, mailbox: string) {
   return `webmail:recovery:{${digest(config, 'mailbox', mailbox)}}`;
 }
 
+// Provider responses may echo credentials or mailbox names. Only emit fixed labels.
+async function cPanelFailureDetail(response: Response) {
+  const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const format = mime === 'application/json' ? 'json' : mime === 'text/html' ? 'html'
+    : mime === 'text/plain' ? 'text' : 'other';
+  const reader = response.body?.getReader();
+  let sample = '';
+  try {
+    if (reader) {
+      const decoder = new TextDecoder();
+      let remaining = 8192;
+      while (remaining > 0) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sample += decoder.decode(value.subarray(0, remaining), { stream: true });
+        remaining -= value.byteLength;
+      }
+    }
+  } catch {
+    // Preserve the original HTTP status even if reading the error body times out.
+  } finally {
+    if (reader) void reader.cancel().catch(() => {});
+  }
+  let hint = 'unknown';
+  if (response.headers.get('cf-mitigated') === 'challenge') hint = 'challenge';
+  else if (/mod[_ ]?security|web application firewall|cphulk|request blocked/i.test(sample)) hint = 'filter';
+  else if (/ip (?:address )?(?:is )?(?:blocked|banned|denied|not allowed)|blocked your ip/i.test(sample)) hint = 'ip-restriction';
+  else if (/invalid (?:api )?token|token (?:has )?(?:expired|revoked|is invalid)/i.test(sample)) hint = 'token';
+  else if (/authentication failed|invalid (?:login|credentials)|login attempt failed|authorization header (?:is )?missing/i.test(sample)) hint = 'authentication';
+  else if (/insufficient (?:permissions|privileges)|permission denied|feature (?:is )?disabled|not authorized to/i.test(sample)) hint = 'permissions';
+  else if (/cpanel login|login_form|login-wrapper/i.test(sample)) hint = 'login-page';
+  else if (/access denied|forbidden/i.test(sample)) hint = 'generic-denial';
+  else if (!sample) hint = 'no-body';
+  return `request failed format=${format} hint=${hint}`;
+}
+
 async function requestJson<T>(
   provider: RecoveryProvider,
   url: string,
@@ -125,7 +161,8 @@ async function requestJson<T>(
     throw new WebmailRecoveryProviderError(provider, detail);
   }
   if (!response.ok) {
-    throw new WebmailRecoveryProviderError(provider, 'request failed', response.status);
+    const detail = provider === 'cPanel' ? await cPanelFailureDetail(response) : 'request failed';
+    throw new WebmailRecoveryProviderError(provider, detail, response.status);
   }
   try {
     return await response.json();
