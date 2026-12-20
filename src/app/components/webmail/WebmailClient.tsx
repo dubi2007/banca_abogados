@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircle, Loader2, X } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Language } from '../../../utils/i18n';
 import type { DnsMailDiagnostic } from '../../../utils/webmail';
@@ -18,13 +19,16 @@ import type {
   ImapMessageDetail,
   ImapMessageSummary,
 } from './types';
-import WebmailComposeModal from './WebmailComposeModal';
 import WebmailHeaderBar from './WebmailHeaderBar';
 import WebmailLogin from './WebmailLogin';
 import WebmailMessageList from './WebmailMessageList';
 import WebmailMessageReader from './WebmailMessageReader';
-import { WebmailRecoveryPrompt } from './WebmailRecoveryForms';
 import WebmailSidebar from './WebmailSidebar';
+
+const WebmailComposeModal = dynamic(() => import('./WebmailComposeModal'));
+const WebmailRecoveryPrompt = dynamic(
+  () => import('./WebmailRecoveryForms').then((module) => module.WebmailRecoveryPrompt),
+);
 
 type Props = {
   lang: Language;
