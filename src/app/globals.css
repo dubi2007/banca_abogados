@@ -33,15 +33,6 @@
     scrollbar-gutter: auto;
   }
 
-  /* Reveal the page even when the JavaScript that promotes the dialog never loads. */
-  #firm-intro[open]:not(:modal) {
-    animation: end-static-intro 0s 2.1s forwards;
-  }
-
-  @keyframes end-static-intro {
-    to { visibility: hidden; pointer-events: none; }
-  }
-
   body {
     @apply bg-paper font-sans text-ink-muted antialiased;
   }

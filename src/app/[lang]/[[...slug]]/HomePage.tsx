@@ -46,6 +46,7 @@ export default function HomePage({ lang, t }: Props) {
           alt=""
           fill
           priority
+          fetchPriority="high"
           quality={90}
           sizes="(max-aspect-ratio: 3/4) 75dvh, 100vw"
           className="rounded-none object-cover object-center"

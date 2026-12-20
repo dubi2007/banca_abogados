@@ -87,12 +87,9 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
 
       <div className="site-container grid flex-1 items-center gap-8 py-9 sm:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:gap-16">
         <div className="max-w-xl border-t border-gold pt-5 sm:pt-6">
-          <p className="text-xs font-semibold tracking-[0.14em] text-gold-dark uppercase">
-            {english ? 'Corporate email' : 'Correo corporativo'}
-          </p>
           <h1
             id="webmail-page-title"
-            className="mt-4 text-balance font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.1] text-ink"
+            className="text-balance font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.1] text-ink"
           >
             {english ? 'Webmail access' : 'Acceso al correo institucional'}
           </h1>
@@ -105,17 +102,9 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
 
         <div className="card-surface w-full border-t-2 border-t-gold p-5 shadow-sm sm:p-8 lg:justify-self-end">
           <div className="mb-6">
-            <p className="text-xs font-semibold tracking-[0.12em] text-gold-dark uppercase">
-              {english ? 'Team account' : 'Cuenta del equipo'}
-            </p>
-            <h2 className="mt-2 text-2xl leading-tight text-ink">
+            <h2 className="text-2xl leading-tight text-ink">
               {english ? 'Sign in' : 'Iniciar sesión'}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              {english
-                ? 'Enter your corporate email and password.'
-                : 'Ingrese su correo corporativo y contraseña.'}
-            </p>
           </div>
 
           {loginError && (
@@ -132,7 +121,7 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
             <div>
               <label
                 htmlFor="wm-email"
-                className="block text-xs font-semibold tracking-wider text-ink uppercase"
+                className="sr-only"
               >
                 {english ? 'Corporate email' : 'Correo corporativo'}
               </label>

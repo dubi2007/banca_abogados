@@ -31,8 +31,7 @@ export default function FirmIntro({ lang }: { lang: Language }) {
 
     started.current = true;
     playedInThisDocument = true;
-    // Promote the initially visible server-rendered splash to a native modal.
-    dialog.removeAttribute('open');
+    // Open before the browser paints the hydrated page; without JS, the page stays unobstructed.
     dialog.showModal();
     nameRef.current?.focus({ preventScroll: true });
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,7 +51,6 @@ export default function FirmIntro({ lang }: { lang: Language }) {
     <dialog
       id="firm-intro"
       ref={dialogRef}
-      open
       aria-label={english ? 'Faynshteyn firm introduction' : 'Presentación de Faynshteyn'}
       onCancel={dismiss}
       className={`on-dark fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none overflow-auto border-0 bg-ink-deep p-0 text-white backdrop:bg-transparent motion-safe:transition-opacity motion-safe:duration-300 ${closing ? 'opacity-0' : 'opacity-100'}`}

@@ -8,6 +8,16 @@ export default function nextConfig(phase) {
     experimental: {
       globalNotFound: true,
     },
+    webpack(config, { isServer }) {
+      if (!isServer) {
+        config.resolve.alias = {
+          ...config.resolve.alias,
+          '../build/polyfills/polyfill-module': false,
+          'next/dist/build/polyfills/polyfill-module': false,
+        };
+      }
+      return config;
+    },
     images: {
       qualities: [75, 90],
       remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
