@@ -2,10 +2,14 @@ import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/playfair-display';
 import '../globals.css';
+import { SITE_ORIGIN } from '../seo';
 
 export const metadata: Metadata = {
-  title: 'Faynshteyn Abogados',
-  description: 'Faynshteyn Abogados & Consultores',
+  metadataBase: new URL(SITE_ORIGIN),
+  title: {
+    default: 'Asesoría legal para empresas en Perú',
+    template: '%s | Faynshteyn Abogados',
+  },
   icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
 };
 

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -5,6 +6,23 @@ import { notFound } from 'next/navigation';
 import WebmailRecoveryForms from '../../../components/webmail/WebmailRecoveryForms';
 import { decryptWebmailSession, WEBMAIL_COOKIE } from '../../../../utils/webmail';
 import { getWebmailRecoveryConfig, recoveryMailbox } from '../../../../utils/webmailRecovery';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  const english = lang === 'en';
+
+  return {
+    title: english ? 'Account Recovery' : 'Recuperación de cuenta',
+    description: english
+      ? 'Recover access to your Faynshteyn Abogados email account.'
+      : 'Recupere el acceso a su cuenta de correo de Faynshteyn Abogados.',
+    robots: { index: false, follow: true },
+  };
+}
 
 export default async function WebmailRecoveryPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
