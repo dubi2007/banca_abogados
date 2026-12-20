@@ -412,11 +412,11 @@ export default function WebmailClient({ lang }: Props) {
     return (
       <div className="flex min-h-dvh flex-1 items-center justify-center p-5">
         <div role="status" className="flex items-center gap-3 text-sm text-ink-muted">
-          <Loader2 aria-hidden="true" size={20} className="shrink-0 animate-spin text-gold-dark" />
+          <Loader2 aria-hidden="true" size={20} className="shrink-0 motion-safe:animate-spin text-gold-dark" />
           <span>
             {english
-              ? 'Connecting to corporate webmail...'
-              : 'Verificando sesión de correo corporativo...'}
+              ? 'Connecting to corporate webmail…'
+              : 'Verificando sesión de correo corporativo…'}
           </span>
         </div>
       </div>
@@ -487,9 +487,10 @@ export default function WebmailClient({ lang }: Props) {
             <button
               type="button"
               onClick={() => setMailboxError('')}
+              aria-label={english ? 'Dismiss error' : 'Cerrar error'}
               className="cursor-pointer text-red-900 hover:underline"
             >
-              <X size={15} />
+              <X aria-hidden="true" size={15} />
             </button>
           </div>
         )}

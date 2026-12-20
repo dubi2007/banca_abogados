@@ -1,7 +1,7 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AreaItem } from '../../types';
 import type { Language } from '../../utils/i18n';
 import PracticeAreaLink from './PracticeAreaLink';
@@ -18,9 +18,29 @@ function normalize(value: string) {
 
 export default function SearchAreas({ items, lang, placeholder }: Props) {
   const [query, setQuery] = useState('');
+  const [urlInitialized, setUrlInitialized] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const english = lang === 'en';
   const label = english ? 'Search practice areas' : 'Buscar áreas de práctica';
+
+  useEffect(() => {
+    const syncQuery = () => {
+      setQuery(new URLSearchParams(window.location.search).get('practiceAreaSearch') ?? '');
+      setUrlInitialized(true);
+    };
+    syncQuery();
+    window.addEventListener('popstate', syncQuery);
+    return () => window.removeEventListener('popstate', syncQuery);
+  }, []);
+
+  useEffect(() => {
+    if (!urlInitialized) return;
+    const url = new URL(window.location.href);
+    if (query.trim()) url.searchParams.set('practiceAreaSearch', query);
+    else url.searchParams.delete('practiceAreaSearch');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [query, urlInitialized]);
+
   const terms = normalize(query.trim()).split(/\s+/);
   const results = items.filter(({ title, description }) => {
     const content = normalize(`${title} ${description}`);

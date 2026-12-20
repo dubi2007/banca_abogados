@@ -3,11 +3,16 @@
 import { ArrowUpRight, ChevronDown, Search, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type directory from '../../data/directorio.json';
 import type { Language } from '../../utils/i18n';
 
 const emptyFilters = { category: 'todos', area: 'todos', location: 'todos', name: '' };
+
+function getFilterValue(params: URLSearchParams, key: string, options: { id: string }[]) {
+  const value = params.get(key);
+  return value && options.some((option) => option.id === value) ? value : 'todos';
+}
 
 function normalizeName(name: string) {
   return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -20,6 +25,7 @@ function initialsFor(name: string) {
 
 export default function DirectoryFilters({ data, lang, preview = false }: { data: typeof directory; lang: Language; preview?: boolean }) {
   const [filters, setFilters] = useState(emptyFilters);
+  const [urlInitialized, setUrlInitialized] = useState(false);
   const english = lang === 'en';
   const selects = [
     { key: 'category', label: english ? 'Category' : 'Categoría', options: data.filters.categories },
@@ -39,6 +45,39 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
   const field = 'min-h-11 min-w-0 w-full rounded-lg border px-3 py-2 text-base font-normal hover:border-gold ' +
     (preview ? 'border-line bg-paper text-ink shadow-sm' : 'border-white/65 bg-black/35 text-white focus-visible:outline-gold');
   const clearLabel = english ? 'Clear filters' : 'Limpiar filtros';
+
+  useEffect(() => {
+    const syncFilters = () => {
+      const params = new URLSearchParams(window.location.search);
+      setFilters({
+        category: getFilterValue(params, 'directoryCategory', data.filters.categories),
+        area: getFilterValue(params, 'directoryArea', data.filters.areas),
+        location: getFilterValue(params, 'directoryLocation', data.filters.locations),
+        name: params.get('directoryName') ?? '',
+      });
+      setUrlInitialized(true);
+    };
+    syncFilters();
+    window.addEventListener('popstate', syncFilters);
+    return () => window.removeEventListener('popstate', syncFilters);
+  }, [data]);
+
+  useEffect(() => {
+    if (!urlInitialized) return;
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    const queryValues = [
+      ['directoryCategory', filters.category],
+      ['directoryArea', filters.area],
+      ['directoryLocation', filters.location],
+      ['directoryName', filters.name.trim() ? filters.name : ''],
+    ] as const;
+    for (const [key, value] of queryValues) {
+      if (value && value !== 'todos') params.set(key, value);
+      else params.delete(key);
+    }
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [filters, urlInitialized]);
 
   return (
     <section aria-labelledby="directory-team" className={preview ? 'site-container py-12 sm:py-16' : 'pb-16'}>
