@@ -57,63 +57,12 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
 
   return (
     <section
-      aria-labelledby="webmail-login-title"
-      className="relative flex min-h-dvh flex-1 items-center justify-center overflow-hidden bg-parchment px-4 py-6 sm:px-8 sm:py-10 lg:px-12 lg:py-12"
+      aria-labelledby="webmail-page-title"
+      className="flex min-h-dvh flex-1 flex-col bg-parchment"
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-gold-dark via-gold to-gold-dark" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 right-[-8rem] hidden size-[28rem] rounded-full border border-gold/20 lg:block"
-      />
-      <div className="relative grid w-full max-w-6xl overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_24px_70px_-38px_rgba(24,27,31,0.45)] lg:min-h-[40rem] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-ink-deep p-10 text-white lg:flex xl:p-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-20 -bottom-24 size-72 rounded-full border border-gold/20"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-8 -bottom-12 size-48 rounded-full border border-gold/15"
-          />
-          <div className="relative flex items-center gap-3">
-            <Image
-              src="/images/intro/logo_fondo_transparente.png"
-              alt=""
-              width={48}
-              height={44}
-              unoptimized
-              className="h-11 w-12 rounded-md bg-paper p-1 object-contain"
-            />
-            <div>
-              <p className="font-serif text-xl text-white">Faynshteyn</p>
-              <p className="mt-0.5 text-[10px] tracking-[0.14em] text-gold uppercase">
-                Abogados &amp; Consultores
-              </p>
-            </div>
-          </div>
-
-          <div className="relative max-w-md py-12">
-            <p className="text-xs font-semibold tracking-[0.16em] text-gold uppercase">
-              {english ? 'Team portal' : 'Portal del equipo'}
-            </p>
-            <p className="mt-5 max-w-[14ch] text-balance font-serif text-4xl leading-tight text-white xl:text-5xl">
-              {english ? 'Corporate email, in one place.' : 'Su correo institucional, en un solo lugar.'}
-            </p>
-            <p className="mt-5 max-w-sm text-sm leading-7 text-white/75">
-              {english
-                ? 'Sign in with your firm account to access your inbox.'
-                : 'Ingrese con su cuenta del estudio para acceder a su bandeja de entrada.'}
-            </p>
-            <div aria-hidden="true" className="mt-8 h-px w-14 bg-gold" />
-          </div>
-
-          <p className="relative text-[10px] font-medium tracking-[0.14em] text-white/55 uppercase">
-            {english ? 'Faynshteyn · Lima, Peru' : 'Faynshteyn · Lima, Perú'}
-          </p>
-        </aside>
-
-        <div className="flex min-w-0 flex-col justify-center px-6 py-9 sm:px-10 sm:py-12 lg:px-12 xl:px-16">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
+      <header className="border-b border-line bg-paper">
+        <div className="site-container flex items-center justify-between gap-5 py-3.5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
             <Image
               src="/images/intro/logo_fondo_transparente.png"
               alt=""
@@ -122,25 +71,50 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
               unoptimized
               className="h-auto w-10 rounded-none"
             />
-            <div>
-              <p className="font-serif text-lg leading-tight text-ink">Faynshteyn</p>
-              <p className="text-xs text-ink-muted">
-                Faynshteyn Abogados &amp; Consultores
+            <div className="min-w-0">
+              <p translate="no" className="font-serif text-lg leading-tight text-ink">Faynshteyn</p>
+              <p className="mt-0.5 text-[10px] tracking-[0.12em] text-ink-muted uppercase">
+                Abogados &amp; Consultores
               </p>
             </div>
           </div>
+          <Link href={`/${lang}`} className="text-link shrink-0">
+            <ArrowLeft aria-hidden="true" size={16} />
+            {english ? 'Back to site' : 'Volver al sitio'}
+          </Link>
+        </div>
+      </header>
 
-          <div className="mb-7">
-            <p className="text-xs font-semibold tracking-[0.16em] text-gold-dark uppercase">
-              {english ? 'Private access' : 'Acceso privado'}
+      <div className="site-container grid flex-1 items-center gap-8 py-9 sm:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:gap-16">
+        <div className="max-w-xl border-t border-gold pt-5 sm:pt-6">
+          <p className="text-xs font-semibold tracking-[0.14em] text-gold-dark uppercase">
+            {english ? 'Corporate email' : 'Correo corporativo'}
+          </p>
+          <h1
+            id="webmail-page-title"
+            className="mt-4 text-balance font-serif text-[clamp(2rem,4vw,3.25rem)] leading-[1.1] text-ink"
+          >
+            {english ? 'Webmail access' : 'Acceso al correo institucional'}
+          </h1>
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-ink-muted">
+            {english
+              ? 'Sign in with the corporate credentials provided by the firm.'
+              : 'Ingrese con las credenciales corporativas asignadas por el estudio.'}
+          </p>
+        </div>
+
+        <div className="card-surface w-full border-t-2 border-t-gold p-5 shadow-sm sm:p-8 lg:justify-self-end">
+          <div className="mb-6">
+            <p className="text-xs font-semibold tracking-[0.12em] text-gold-dark uppercase">
+              {english ? 'Team account' : 'Cuenta del equipo'}
             </p>
-            <h1 id="webmail-login-title" className="mt-3 text-balance text-3xl leading-tight sm:text-4xl">
-              {english ? 'Sign in to Webmail' : 'Acceda a su correo institucional'}
-            </h1>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted">
+            <h2 className="mt-2 text-2xl leading-tight text-ink">
+              {english ? 'Sign in' : 'Iniciar sesión'}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
               {english
-                ? 'Use your corporate credentials to continue.'
-                : 'Ingrese sus credenciales corporativas para continuar.'}
+                ? 'Enter your corporate email and password.'
+                : 'Ingrese su correo corporativo y contraseña.'}
             </p>
           </div>
 
@@ -235,18 +209,20 @@ export default function WebmailLogin({ lang, onAuthenticated }: Props) {
 
           <nav
             aria-label={english ? 'Webmail help and navigation' : 'Ayuda y navegación del correo'}
-            className="mt-6 flex flex-col gap-1 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-5"
+            className="mt-5 border-t border-line pt-3"
           >
             <Link href={`/${lang}/webmail/recuperacion`} className="text-link">
               {english ? 'Forgot your password?' : '¿Olvidó su contraseña?'}
             </Link>
-            <Link href={`/${lang}`} className="text-link">
-              <ArrowLeft aria-hidden="true" size={16} />
-              {english ? 'Back to the website' : 'Volver al sitio'}
-            </Link>
           </nav>
         </div>
       </div>
+
+      <footer className="border-t border-line bg-paper">
+        <div className="site-container py-3 text-xs text-ink-muted">
+          Faynshteyn Abogados &amp; Consultores
+        </div>
+      </footer>
     </section>
   );
 }

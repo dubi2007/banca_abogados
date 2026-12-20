@@ -298,21 +298,21 @@ export default function WebmailComposeModal({
           setIsDraggingFiles(false);
           processUploadedFiles(e.dataTransfer.files);
         }}
-        className={`my-auto flex max-h-[94dvh] w-full max-w-4xl flex-col border bg-paper shadow-2xl ${
+        className={`my-auto flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border bg-paper shadow-2xl ${
           isDraggingFiles ? 'border-2 border-gold' : 'border-line'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-line bg-ink-deep px-5 py-3.5 text-white">
+        <div className="flex items-center justify-between border-b border-line bg-parchment/60 px-4 py-3.5 text-ink sm:px-6">
           <div className="flex items-center gap-2.5">
-            <PenSquare size={17} className="text-gold" />
-            <h2 id="compose-modal-title" className="font-serif text-lg text-white">
+            <PenSquare aria-hidden="true" size={17} className="text-gold-dark" />
+            <h2 id="compose-modal-title" className="font-serif text-lg text-ink">
               {composeTitle()}
             </h2>
           </div>
           <button
             type="button"
             onClick={closeDialog}
-            className="cursor-pointer text-white/80 hover:text-gold"
+            className="grid size-11 cursor-pointer place-items-center rounded-md text-ink-muted hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             aria-label={english ? 'Close' : 'Cerrar'}
           >
             <X aria-hidden="true" size={18} />
@@ -368,7 +368,7 @@ export default function WebmailComposeModal({
                 value={composeTo}
                 onChange={(e) => setComposeTo(e.target.value)}
                 placeholder="cliente@empresa.com, socio@firma.com"
-                className="form-field py-1.5 text-sm"
+                className="form-field min-h-11 rounded-md border border-line bg-paper px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
               />
             </div>
             <div>
@@ -384,7 +384,7 @@ export default function WebmailComposeModal({
                 value={composeCc}
                 onChange={(e) => setComposeCc(e.target.value)}
                 placeholder={english ? 'Copy recipients (optional)' : 'Con copia a (opcional)'}
-                className="form-field py-1.5 text-sm"
+                className="form-field min-h-11 rounded-md border border-line bg-paper px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
               />
             </div>
           </div>
@@ -407,7 +407,7 @@ export default function WebmailComposeModal({
                     ? 'Hidden recipients separated by comma'
                     : 'Destinatarios en copia oculta separados por coma'
                 }
-                className="form-field py-1.5 text-sm"
+                className="form-field min-h-11 rounded-md border border-line bg-paper px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
               />
             </div>
           )}
@@ -426,17 +426,17 @@ export default function WebmailComposeModal({
               value={composeSubject}
               onChange={(e) => setComposeSubject(e.target.value)}
               placeholder={english ? 'Legal advisory subject' : 'Asunto del correo'}
-              className="form-field py-1.5 text-sm"
+              className="form-field min-h-11 rounded-md border border-line bg-paper px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             />
           </div>
 
           {/* WYSIWYG Formatting Toolbar */}
-          <div className="mt-4 flex flex-wrap items-center gap-1 border border-b-0 border-line bg-parchment px-2.5 py-2">
+          <div className="mt-4 flex flex-wrap items-center gap-1.5 border border-b-0 border-line bg-parchment px-2.5 py-2 [&_button]:min-h-10 [&_button]:min-w-10 [&_button]:rounded-md [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-offset-2 [&_button]:focus-visible:outline-gold-dark">
             <select
               aria-label={english ? 'Text format' : 'Formato de texto'}
               defaultValue="P"
               onChange={(e) => execFormat('formatBlock', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
+              className="mr-1 min-h-10 cursor-pointer rounded-md border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="P">{english ? 'Normal' : 'Texto normal'}</option>
               <option value="H2">{english ? 'Heading' : 'Título grande'}</option>
@@ -448,7 +448,7 @@ export default function WebmailComposeModal({
               aria-label={english ? 'Font size' : 'Tamaño de fuente'}
               defaultValue="3"
               onChange={(e) => execFormat('fontSize', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
+              className="mr-1 min-h-10 cursor-pointer rounded-md border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="2">{english ? 'Small' : 'Pequeña'}</option>
               <option value="3">{english ? 'Normal' : 'Mediana'}</option>
@@ -460,7 +460,7 @@ export default function WebmailComposeModal({
               aria-label={english ? 'Text color' : 'Color de texto'}
               defaultValue="#181b1f"
               onChange={(e) => execFormat('foreColor', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
+              className="mr-1 min-h-10 cursor-pointer rounded-md border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="#181b1f">{english ? 'Ink Black' : 'Negro tinta'}</option>
               <option value="#75541f">{english ? 'Corporate Gold' : 'Dorado estudio'}</option>
@@ -601,7 +601,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={handleInsertSignature}
               title={english ? 'Insert firm signature' : 'Insertar firma del estudio'}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 border border-line bg-paper px-2 text-[11px] font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1 border border-line bg-paper px-3 text-[11px] font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
             >
               <FileSignature size={13} />
               <span>{english ? 'Signature' : 'Firma'}</span>
@@ -611,7 +611,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               title={english ? 'Attach files' : 'Adjuntar archivos'}
-              className="ml-auto inline-flex h-7 cursor-pointer items-center gap-1.5 border border-gold-dark bg-paper px-2.5 text-[11px] font-semibold text-gold-dark hover:bg-gold-dark hover:text-white"
+              className="ml-auto inline-flex min-h-10 cursor-pointer items-center gap-1.5 border border-gold-dark bg-paper px-3 text-[11px] font-semibold text-gold-dark hover:bg-gold-dark hover:text-white"
             >
               <Paperclip size={13} />
               <span>{english ? 'Attach files' : 'Adjuntar archivos'}</span>
@@ -715,7 +715,7 @@ export default function WebmailComposeModal({
                 : (english ? 'Save Draft' : 'Guardar borrador')}</span>
             </button>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={closeDialog}

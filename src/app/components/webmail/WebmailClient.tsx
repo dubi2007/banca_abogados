@@ -414,28 +414,28 @@ export default function WebmailClient({ lang }: Props) {
 
   if (checkingSession) {
     return (
-      <div className="relative flex min-h-dvh flex-1 items-center justify-center overflow-hidden bg-parchment px-5 py-12">
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-gold-dark via-gold to-gold-dark" />
+      <div className="site-container flex flex-1 items-center justify-center py-12">
         <div
           role="status"
           aria-busy="true"
-          className="w-full max-w-md rounded-2xl border border-line bg-paper px-7 py-9 text-center shadow-[0_24px_70px_-38px_rgba(24,27,31,0.35)] sm:px-10 sm:py-11"
+          className="card-surface w-full max-w-md border-t-2 border-t-gold p-6 shadow-sm sm:p-8"
         >
-          <span className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-gold/15 text-gold-dark">
-            <Loader2 aria-hidden="true" size={22} className="motion-safe:animate-spin" />
-          </span>
-          <p className="font-serif text-2xl text-ink">Faynshteyn</p>
-          <p className="mt-1 text-[10px] font-medium tracking-[0.14em] text-gold-dark uppercase">
-            {english ? 'Team webmail' : 'Correo institucional'}
-          </p>
-          <p className="mt-6 text-sm font-medium text-ink">
-            {english ? 'Checking your session…' : 'Verificando su sesión…'}
-          </p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-            {english
-              ? 'This should only take a moment.'
-              : 'Estamos comprobando si ya inició sesión.'}
-          </p>
+          <div className="flex items-start gap-4">
+            <Loader2 aria-hidden="true" size={20} className="mt-1 shrink-0 text-gold-dark motion-safe:animate-spin" />
+            <div>
+              <p className="font-serif text-xl text-ink">
+                {english ? 'Webmail' : 'Correo institucional'}
+              </p>
+              <p className="mt-2 text-sm font-medium text-ink">
+                {english ? 'Checking your session…' : 'Verificando su sesión…'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                {english
+                  ? 'You will be redirected to your inbox or sign-in form.'
+                  : 'A continuación aparecerá su bandeja o el formulario de acceso.'}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -513,13 +513,13 @@ export default function WebmailClient({ lang }: Props) {
           </div>
         )}
 
-        <div className="card-surface grid flex-1 overflow-hidden lg:min-h-0 lg:grid-cols-[14.5rem_minmax(0,23rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="card-surface grid flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:min-h-0 lg:grid-cols-[14.5rem_minmax(0,23rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
           <WebmailSidebar
             lang={lang}
             folders={folders}
             activeFolder={activeFolder}
+            mobileReaderOpen={selectedUid !== null}
             onSelectFolder={(path) => loadFolder(path)}
-            onCompose={openNewCompose}
           />
 
           <WebmailMessageList
