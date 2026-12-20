@@ -60,7 +60,7 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
     syncFilters();
     window.addEventListener('popstate', syncFilters);
     return () => window.removeEventListener('popstate', syncFilters);
-  }, [data]);
+  }, [data.filters.categories, data.filters.areas, data.filters.locations]);
 
   useEffect(() => {
     if (!urlInitialized) return;
