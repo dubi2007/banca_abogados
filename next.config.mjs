@@ -5,6 +5,9 @@ export default function nextConfig(phase) {
   return {
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
     output: 'standalone',
+    experimental: {
+      globalNotFound: true,
+    },
     images: {
       qualities: [75, 90],
       remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }],
