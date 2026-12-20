@@ -513,13 +513,13 @@ export default function WebmailClient({ lang }: Props) {
           </div>
         )}
 
-        <div className="card-surface grid flex-1 overflow-hidden lg:min-h-0 lg:grid-cols-[14.5rem_minmax(0,23rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="card-surface grid flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:min-h-0 lg:grid-cols-[14.5rem_minmax(0,23rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
           <WebmailSidebar
             lang={lang}
             folders={folders}
             activeFolder={activeFolder}
+            mobileReaderOpen={selectedUid !== null}
             onSelectFolder={(path) => loadFolder(path)}
-            onCompose={openNewCompose}
           />
 
           <WebmailMessageList

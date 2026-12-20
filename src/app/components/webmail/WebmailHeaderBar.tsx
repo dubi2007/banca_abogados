@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, LogOut, PenSquare, RefreshCw } from 'lucide-react';
+import { ArrowLeft, LogOut, Mail, PenSquare, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import type { Language } from '../../../utils/i18n';
 
@@ -28,59 +28,75 @@ export default function WebmailHeaderBar({
   const english = lang === 'en';
 
   return (
-    <div className="on-dark mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-deep px-4 py-3 text-white sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="inline-block size-2.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+    <header className="mb-3 flex shrink-0 flex-col gap-3 border-b border-line bg-paper px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-parchment text-gold-dark">
+          <Mail aria-hidden="true" size={19} strokeWidth={1.6} />
+        </span>
         <div className="min-w-0">
-          <h1 className="font-sans text-sm font-medium text-white [overflow-wrap:anywhere]">{sessionEmail}</h1>
-          <p className="text-[11px] text-white/65 [overflow-wrap:anywhere]">
-            {totalCount}{' '}
-            {english ? 'messages' : 'mensajes'} ({unseenCount}{' '}
-            {english ? 'unread' : 'sin leer'})
+          <h1 className="font-serif text-lg leading-tight text-ink">
+            {english ? 'Corporate email' : 'Correo institucional'}
+          </h1>
+          <p className="mt-0.5 truncate text-xs text-ink-muted [overflow-wrap:anywhere]">
+            {sessionEmail}
+          </p>
+          <p className="mt-1 text-[11px] text-ink-muted">
+            <span className="font-medium tabular-nums text-ink">{unseenCount}</span>{' '}
+            {english ? 'unread of' : 'sin leer de'}{' '}
+            <span className="tabular-nums">{totalCount}</span>{' '}
+            {english ? 'messages' : 'mensajes'}
           </p>
           <Link
             href={`/${lang}/webmail/recuperacion#correo-alternativo`}
-            className="mt-1 inline-flex min-h-9 items-center text-xs font-medium text-gold underline-offset-4 hover:underline"
+            className="mt-1 inline-flex min-h-9 items-center text-xs font-medium text-gold-dark underline-offset-4 hover:underline"
           >
             {english ? 'Recovery email' : 'Correo de recuperación'}
           </Link>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+
+      <nav
+        aria-label={english ? 'Mailbox actions' : 'Acciones del correo'}
+        className="flex flex-wrap items-center gap-2"
+      >
         <Link
           href={`/${lang}`}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/90 hover:border-gold hover:text-gold"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
         >
-          <ArrowLeft aria-hidden="true" size={14} />
-          {english ? 'Back to the website' : 'Volver al sitio'}
+          <ArrowLeft aria-hidden="true" size={15} />
+          {english ? 'Website' : 'Sitio web'}
         </Link>
         <button
           type="button"
           onClick={onCompose}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg bg-gold px-3.5 py-1.5 text-xs font-semibold text-ink-deep transition-colors hover:bg-white"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-ink px-4 text-xs font-semibold text-white transition-colors hover:bg-gold-dark"
         >
-          <PenSquare size={15} />
+          <PenSquare aria-hidden="true" size={16} />
           <span>{english ? 'Compose' : 'Redactar'}</span>
         </button>
         <button
           type="button"
           onClick={onRefresh}
           disabled={loadingMailbox}
-          title={english ? 'Refresh folder' : 'Actualizar bandeja'}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/90 hover:border-gold hover:text-gold disabled:opacity-50"
+          aria-label={english ? 'Refresh mailbox' : 'Actualizar correo'}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark disabled:cursor-wait disabled:opacity-50"
         >
-          <RefreshCw size={14} className={loadingMailbox ? 'animate-spin' : ''} />
-          <span className="hidden sm:inline">{english ? 'Refresh' : 'Actualizar'}</span>
+          <RefreshCw
+            aria-hidden="true"
+            size={15}
+            className={loadingMailbox ? 'motion-safe:animate-spin' : ''}
+          />
+          <span>{english ? 'Refresh' : 'Actualizar'}</span>
         </button>
         <button
           type="button"
           onClick={onLogout}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/90 hover:border-red-400 hover:text-red-300"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-red-800/50 hover:text-red-800"
         >
-          <LogOut size={14} />
-          <span>{english ? 'Sign out' : 'Salir'}</span>
+          <LogOut aria-hidden="true" size={15} />
+          <span>{english ? 'Sign out' : 'Cerrar sesión'}</span>
         </button>
-      </div>
-    </div>
+      </nav>
+    </header>
   );
 }

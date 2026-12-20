@@ -44,12 +44,12 @@ export default function WebmailMessageList({
         selectedUid !== null ? 'hidden lg:flex' : 'flex'
       }`}
     >
-      <div className="shrink-0 space-y-2 border-b border-line p-3">
+      <div className="shrink-0 space-y-3 border-b border-line p-3 sm:p-4">
         <div className="relative">
           <Search
-            size={15}
+            size={16}
             aria-hidden="true"
-            className="pointer-events-none absolute top-2.5 left-3 text-ink-muted"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
           />
           <label htmlFor="webmail-message-search" className="sr-only">
             {english ? 'Search messages' : 'Buscar correos'}
@@ -62,20 +62,24 @@ export default function WebmailMessageList({
             placeholder={
               english ? 'Search by sender or subject…' : 'Buscar por remitente o asunto…'
             }
-            className="w-full border border-line bg-parchment/50 py-1.5 pr-3 pl-9 text-xs text-ink placeholder:text-ink-muted focus:border-gold-dark focus:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
+            className="min-h-11 w-full rounded-md border border-line bg-parchment/40 py-2.5 pr-3 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-gold-dark focus:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
           />
         </div>
-        <div className="flex items-center gap-1 text-[11px]">
+        <div
+          role="group"
+          aria-label={english ? 'Filter messages' : 'Filtrar correos'}
+          className="flex flex-wrap items-center gap-1.5 text-xs"
+        >
           {(['all', 'unread', 'starred'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               aria-pressed={filterTab === tab}
               onClick={() => onFilterTabChange(tab)}
-              className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
+              className={`min-h-10 cursor-pointer rounded-md border px-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark ${
                 filterTab === tab
-                  ? 'bg-ink text-white'
-                  : 'bg-parchment/70 text-ink-muted hover:text-ink'
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-line bg-paper text-ink-muted hover:border-gold-dark hover:text-ink'
               }`}
             >
               {tabLabels[tab]}
@@ -85,14 +89,19 @@ export default function WebmailMessageList({
       </div>
 
       {loadingMailbox ? (
-        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-1 items-center justify-center p-10 text-xs text-ink-muted">
+        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-1 items-center justify-center p-8 text-sm text-ink-muted">
           <Loader2 aria-hidden="true" size={18} className="mr-2 motion-safe:animate-spin text-gold-dark" />
           <span>{english ? 'Synchronizing messages…' : 'Sincronizando mensajes…'}</span>
         </div>
       ) : messages.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center p-10 text-center text-xs text-ink-muted">
-          <MailOpen size={28} strokeWidth={1.3} className="mb-2 text-ink-muted/60" />
-          <p>{english ? 'No messages match this view.' : 'No hay mensajes en esta vista.'}</p>
+        <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-sm text-ink-muted">
+          <MailOpen aria-hidden="true" size={28} strokeWidth={1.3} className="mb-3 text-gold-dark/70" />
+          <p className="font-serif text-base text-ink">
+            {english ? 'No messages here' : 'No hay mensajes'}
+          </p>
+          <p className="mt-1 max-w-xs text-xs leading-relaxed">
+            {english ? 'Try another folder or filter.' : 'Pruebe otra carpeta o filtro.'}
+          </p>
         </div>
       ) : (
         <ul className="min-h-0 max-h-[38rem] flex-1 divide-y divide-line overflow-y-auto lg:max-h-none">
@@ -106,13 +115,13 @@ export default function WebmailMessageList({
                     type="button"
                     aria-current={isSelected ? 'true' : undefined}
                     onClick={() => onSelectMessage(msg)}
-                    className={`w-full cursor-pointer p-3.5 pr-12 text-left transition-colors ${
-                    isSelected
-                      ? 'bg-parchment'
-                      : msg.seen
-                        ? 'bg-paper hover:bg-parchment/50'
-                        : 'bg-gold/8 hover:bg-gold/14'
-                  }`}
+                    className={`min-h-20 w-full cursor-pointer border-l-2 px-4 py-3.5 pr-14 text-left transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold-dark ${
+                      isSelected
+                        ? 'border-l-gold-dark bg-parchment'
+                        : msg.seen
+                          ? 'border-l-transparent bg-paper hover:bg-parchment/50'
+                          : 'border-l-gold bg-gold/8 hover:bg-gold/14'
+                    }`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span
@@ -133,7 +142,7 @@ export default function WebmailMessageList({
                       </time>
                     </div>
                     <p
-                      className={`mt-1 line-clamp-2 text-xs leading-snug ${
+                      className={`mt-1 line-clamp-2 [overflow-wrap:anywhere] text-sm leading-snug ${
                         msg.seen ? 'font-normal text-ink' : 'font-semibold text-ink'
                       }`}
                     >
@@ -147,7 +156,7 @@ export default function WebmailMessageList({
                     aria-label={msg.flagged
                       ? (english ? 'Remove star from message' : 'Quitar destacado del correo')
                       : (english ? 'Star message' : 'Destacar correo')}
-                    className={`absolute top-2 right-2 z-10 grid size-8 cursor-pointer place-items-center ${
+                    className={`absolute top-1 right-1 z-10 grid size-11 cursor-pointer place-items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold-dark ${
                       msg.flagged
                         ? 'text-gold-dark'
                         : 'text-ink-muted/60 hover:text-gold-dark'

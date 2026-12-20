@@ -60,9 +60,9 @@ export default function WebmailMessageReader({
 
   if (selectedUid === null) {
     return (
-      <div className="flex flex-col bg-paper">
+      <div className="hidden min-h-0 flex-col bg-paper lg:row-span-1 lg:flex">
         <div className="hidden flex-1 flex-col items-center justify-center p-12 text-center text-ink-muted lg:flex">
-          <Mail size={36} strokeWidth={1.2} className="mb-3 text-gold-dark/70" />
+          <Mail aria-hidden="true" size={36} strokeWidth={1.2} className="mb-3 text-gold-dark/70" />
           <p className="font-serif text-lg text-ink">
             {english ? 'Select a message to read' : 'Seleccione un correo para leerlo'}
           </p>
@@ -78,8 +78,8 @@ export default function WebmailMessageReader({
 
   if (loadingMessage) {
     return (
-      <div className="flex flex-col bg-paper">
-        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-1 items-center justify-center p-12 text-xs text-ink-muted">
+      <div className="row-span-2 flex min-h-0 flex-col overflow-y-auto bg-paper lg:row-span-1">
+        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-1 items-center justify-center p-8 text-sm text-ink-muted">
           <Loader2 aria-hidden="true" size={20} className="mr-2.5 motion-safe:animate-spin text-gold-dark" />
           <span>
             {english ? 'Loading message content…' : 'Descargando contenido del correo…'}
@@ -90,7 +90,7 @@ export default function WebmailMessageReader({
   }
 
   if (!selectedMessage) {
-    return <div className="flex flex-col bg-paper" />;
+    return <div className="row-span-2 flex min-h-0 flex-col bg-paper lg:row-span-1" />;
   }
 
   const threadList = selectedThread.length > 0 ? selectedThread : [selectedMessage];
@@ -100,17 +100,16 @@ export default function WebmailMessageReader({
       role="region"
       aria-label={english ? 'Message reader' : 'Lector de correo'}
       tabIndex={0}
-      className="flex min-w-0 flex-col bg-paper focus-visible:outline-offset-[-2px] lg:min-h-0 lg:overflow-y-auto"
+      className="row-span-2 flex min-h-0 min-w-0 flex-col overflow-y-auto bg-paper focus-visible:outline-offset-[-2px] lg:row-span-1"
     >
       <article className="flex flex-1 flex-col">
-        {/* Reader Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-parchment/50 px-4 py-2.5 sm:px-6">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-parchment/95 px-3 py-2.5 backdrop-blur-sm sm:px-5">
           <button
             type="button"
             onClick={onCloseReader}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-gold-dark hover:text-ink lg:hidden"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark lg:hidden"
           >
-            <ArrowLeft size={15} />
+            <ArrowLeft aria-hidden="true" size={15} />
             <span>{english ? 'Back to list' : 'Volver a la lista'}</span>
           </button>
 
@@ -118,25 +117,25 @@ export default function WebmailMessageReader({
             <button
               type="button"
               onClick={() => onReply(selectedMessage)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
-              <Reply size={14} />
+              <Reply aria-hidden="true" size={14} />
               <span>{english ? 'Reply' : 'Responder'}</span>
             </button>
             <button
               type="button"
               onClick={() => onReplyAll(selectedMessage)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
-              <ReplyAll size={14} />
+              <ReplyAll aria-hidden="true" size={14} />
               <span>{english ? 'Reply All' : 'Responder a todos'}</span>
             </button>
             <button
               type="button"
               onClick={() => onForward(selectedMessage)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
-              <Forward size={14} />
+              <Forward aria-hidden="true" size={14} />
               <span>{english ? 'Forward' : 'Reenviar'}</span>
             </button>
           </div>
@@ -145,6 +144,7 @@ export default function WebmailMessageReader({
             <div className="relative inline-flex items-center">
               <FolderInput
                 size={13}
+                aria-hidden="true"
                 className="pointer-events-none absolute left-2.5 text-ink-muted"
               />
               <select
@@ -155,7 +155,7 @@ export default function WebmailMessageReader({
                     onMoveMessage(selectedMessage.uid, e.target.value);
                   }
                 }}
-                className="min-h-8 cursor-pointer border border-line bg-paper py-1 pr-2 pl-7 text-xs font-medium text-ink hover:border-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
+                className="min-h-11 cursor-pointer rounded-md border border-line bg-paper py-1 pr-2 pl-7 text-xs font-medium text-ink hover:border-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
               >
                 <option value="">{english ? 'Move to…' : 'Mover a…'}</option>
                 {folders
@@ -173,9 +173,9 @@ export default function WebmailMessageReader({
               onClick={() => onMarkUnread(selectedMessage.uid)}
               title={english ? 'Mark as unread' : 'Marcar como no leído'}
               aria-label={english ? 'Mark as unread' : 'Marcar como no leído'}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-line bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
-              <Mail size={14} />
+              <Mail aria-hidden="true" size={14} />
               <span className="hidden xl:inline">{english ? 'Unread' : 'No leído'}</span>
             </button>
 
@@ -184,25 +184,25 @@ export default function WebmailMessageReader({
               onClick={() => printEmailMessage(selectedMessage, lang)}
               title={english ? 'Print message' : 'Imprimir correo'}
               aria-label={english ? 'Print message' : 'Imprimir correo'}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-line bg-paper px-3 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
-              <Printer size={14} />
+              <Printer aria-hidden="true" size={14} />
             </button>
 
             <button
               type="button"
               onClick={() => onDeleteMessage(selectedMessage.uid)}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-red-800 hover:border-red-800 hover:bg-red-950/5"
+              aria-label={english ? 'Delete message' : 'Eliminar correo'}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-line bg-paper px-3 py-1 text-xs font-medium text-red-800 hover:border-red-800 hover:bg-red-950/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
             >
-              <Trash2 size={14} />
+              <Trash2 aria-hidden="true" size={14} />
               <span>{english ? 'Delete' : 'Eliminar'}</span>
             </button>
           </div>
         </div>
 
-        {/* Email Headers */}
-        <header className="border-b border-line px-5 py-4 sm:px-7">
-          <h2 className="font-serif text-xl leading-snug text-ink sm:text-2xl">
+        <header className="border-b border-line px-4 py-5 sm:px-7">
+          <h2 className="font-serif text-xl leading-snug text-ink [overflow-wrap:anywhere] sm:text-2xl">
             {selectedMessage.subject}
           </h2>
           <div className="mt-3 grid gap-1 text-xs text-ink-muted">
@@ -264,8 +264,7 @@ export default function WebmailMessageReader({
           )}
         </header>
 
-        {/* Email Body / Full Conversation Thread */}
-        <div className="flex-1 space-y-5 px-5 py-6 sm:px-7">
+        <div className="flex-1 space-y-5 px-4 py-5 sm:px-7 sm:py-6">
           {threadList.length > 1 && (
             <div className="flex items-center justify-between border-b border-line pb-2 text-xs text-ink-muted">
               <span className="font-semibold tracking-wider text-gold-dark uppercase">
@@ -278,7 +277,7 @@ export default function WebmailMessageReader({
           {threadList.map((msgItem, idx) => (
             <div
               key={`${msgItem.folder || 'msg'}-${msgItem.uid}-${idx}`}
-              className={`border p-4 sm:p-5 ${
+              className={`min-w-0 border p-4 sm:p-5 ${
                 msgItem.isOutgoing
                   ? 'border-gold/50 bg-parchment/55'
                   : 'border-line bg-paper'
@@ -349,33 +348,6 @@ export default function WebmailMessageReader({
           ))}
         </div>
 
-        {/* Quick Bottom Reply / Reply All / Forward Bar */}
-        <footer className="flex flex-wrap items-center gap-2.5 border-t border-line bg-parchment/40 px-5 py-3.5 sm:px-7">
-          <button
-            type="button"
-            onClick={() => onReply(selectedMessage)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-2 border border-line bg-paper px-4 py-1.5 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
-          >
-            <Reply size={14} />
-            <span>{english ? 'Reply' : 'Responder'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onReplyAll(selectedMessage)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-2 border border-line bg-paper px-4 py-1.5 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
-          >
-            <ReplyAll size={14} />
-            <span>{english ? 'Reply to All' : 'Responder a todos'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onForward(selectedMessage)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-2 border border-line bg-paper px-4 py-1.5 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
-          >
-            <Forward size={14} />
-            <span>{english ? 'Forward' : 'Reenviar'}</span>
-          </button>
-        </footer>
       </article>
     </div>
   );
