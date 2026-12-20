@@ -414,14 +414,28 @@ export default function WebmailClient({ lang }: Props) {
 
   if (checkingSession) {
     return (
-      <div className="flex min-h-dvh flex-1 items-center justify-center p-5">
-        <div role="status" className="flex items-center gap-3 text-sm text-ink-muted">
-          <Loader2 aria-hidden="true" size={20} className="shrink-0 motion-safe:animate-spin text-gold-dark" />
-          <span>
-            {english
-              ? 'Connecting to corporate webmail…'
-              : 'Verificando sesión de correo corporativo…'}
+      <div className="relative flex min-h-dvh flex-1 items-center justify-center overflow-hidden bg-parchment px-5 py-12">
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-gold-dark via-gold to-gold-dark" />
+        <div
+          role="status"
+          aria-busy="true"
+          className="w-full max-w-md rounded-2xl border border-line bg-paper px-7 py-9 text-center shadow-[0_24px_70px_-38px_rgba(24,27,31,0.35)] sm:px-10 sm:py-11"
+        >
+          <span className="mx-auto mb-5 grid size-12 place-items-center rounded-full bg-gold/15 text-gold-dark">
+            <Loader2 aria-hidden="true" size={22} className="motion-safe:animate-spin" />
           </span>
+          <p className="font-serif text-2xl text-ink">Faynshteyn</p>
+          <p className="mt-1 text-[10px] font-medium tracking-[0.14em] text-gold-dark uppercase">
+            {english ? 'Team webmail' : 'Correo institucional'}
+          </p>
+          <p className="mt-6 text-sm font-medium text-ink">
+            {english ? 'Checking your session…' : 'Verificando su sesión…'}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+            {english
+              ? 'This should only take a moment.'
+              : 'Estamos comprobando si ya inició sesión.'}
+          </p>
         </div>
       </div>
     );
