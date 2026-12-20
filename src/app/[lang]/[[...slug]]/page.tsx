@@ -3,6 +3,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, MapPin } from 'lucide-r
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import areas from '../../../data/areas.json';
 import directory from '../../../data/directorio.json';
 import about from '../../../data/about.json';
@@ -24,19 +25,155 @@ import ServiceIcon from '../../components/ServiceIcon';
 import type { Language } from '../../../utils/i18n';
 import HomePage from './HomePage';
 import PracticeAreas from './PracticeAreas';
+import { getPublicRouteParams } from './routes';
+import { SITE_ORIGIN } from '../../seo';
 
 type Props = { params: Promise<{ lang: string; slug?: string[] }> };
-const langs = ['es', 'en'] as const;
-const paths = ['', 'areas', 'nosotros', 'sedes', 'directorio', 'productos-legales', ...(newsEnabled ? ['novedades'] : []), 'contactenos'];
 
 export function generateStaticParams() {
-  const result: { lang: Language; slug: string[] }[] = [];
-  for (const lang of langs) {
-    for (const path of paths) result.push({ lang, slug: path ? [path] : [] });
-    for (const area of areas[lang].items) result.push({ lang, slug: ['areas', area.id] });
-    for (const member of directory.members) result.push({ lang, slug: ['directorio', member.id] });
+  return getPublicRouteParams();
+}
+
+function summarizeMetaDescription(text: string): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= 160) return normalized;
+
+  const shortened = normalized.slice(0, 159);
+  const wordBoundary = shortened.lastIndexOf(' ');
+  return `${shortened.slice(0, wordBoundary > 0 ? wordBoundary : shortened.length).replace(/[,:;.]$/, '')}…`;
+}
+
+function getRouteMetadata(language: Language, slug: string[]) {
+  const [section, id] = slug;
+
+  if (!section) {
+    return language === 'en'
+      ? {
+          title: 'Legal Counsel for Businesses in Peru',
+          description: 'We advise businesses and international clients on corporate matters, regulation and dispute resolution.',
+        }
+      : {
+          title: 'Asesoría legal para empresas en Perú',
+          description: 'Asesoramos a empresas y clientes internacionales en asuntos corporativos, regulatorios y de resolución de controversias.',
+        };
   }
-  return result;
+
+  if (section === 'areas') {
+    if (!id) {
+      return {
+        title: areas[language].title,
+        description: areas[language].subtitle,
+      };
+    }
+
+    const area = areas[language].items.find((item) => item.id === id);
+    return area
+      ? { title: area.title, description: area.description }
+      : null;
+  }
+
+  if (section === 'nosotros') {
+    return {
+      title: language === 'en' ? 'About the Firm' : 'Nosotros',
+      description: summarizeMetaDescription(about.historia[language]),
+    };
+  }
+
+  if (section === 'sedes') {
+    return {
+      title: sedes[language].title,
+      description: sedes[language].subtitle,
+    };
+  }
+
+  if (section === 'directorio') {
+    if (!id) {
+      return language === 'en'
+        ? {
+            title: 'Lawyers and Consultants',
+            description: 'Meet the lawyers and consultants at Faynshteyn Abogados & Consultores.',
+          }
+        : {
+            title: 'Abogados y consultores',
+            description: 'Conozca al equipo de abogados y consultores de Faynshteyn Abogados & Consultores.',
+          };
+    }
+
+    const member = directory.members.find((item) => item.id === id);
+    if (!member) return null;
+
+    const area = directory.filters.areas.find((item) => item.id === member.area)?.[language];
+    const location = directory.filters.locations.find((item) => item.id === member.location)?.[language];
+    const experience = summarizeMetaDescription(member.experience[language]);
+
+    return {
+      title: member.name,
+      description: summarizeMetaDescription(
+        [member.role[language], area, location, experience].filter(Boolean).join(' · '),
+      ),
+    };
+  }
+
+  if (section === 'productos-legales') {
+    return {
+      title: products[language].title,
+      description: products[language].subtitle,
+    };
+  }
+
+  if (section === 'contactenos') {
+    return {
+      title: contact[language].title,
+      description: contact[language].subtitle,
+    };
+  }
+
+  if (newsEnabled && section === 'novedades') {
+    return {
+      title: news[language].title,
+      description: language === 'en'
+        ? 'News, events and publications from Faynshteyn Abogados & Consultores.'
+        : 'Noticias, eventos y publicaciones de Faynshteyn Abogados & Consultores.',
+    };
+  }
+
+  return null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { lang, slug = [] } = await params;
+  if (lang !== 'es' && lang !== 'en') {
+    return { robots: { index: false, follow: false } };
+  }
+
+  const language = lang as Language;
+  const page = getRouteMetadata(language, slug);
+  if (!page) return { robots: { index: false, follow: false } };
+
+  const path = `/${language}${slug.length ? `/${slug.map(encodeURIComponent).join('/')}` : ''}`;
+  const spanishPath = `/es${slug.length ? `/${slug.map(encodeURIComponent).join('/')}` : ''}`;
+  const englishPath = `/en${slug.length ? `/${slug.map(encodeURIComponent).join('/')}` : ''}`;
+
+  return {
+    title: page.title,
+    description: page.description,
+    alternates: {
+      canonical: path,
+      languages: {
+        es: spanishPath,
+        en: englishPath,
+      },
+    },
+    openGraph: {
+      type: 'website',
+      siteName: 'Faynshteyn Abogados & Consultores',
+      title: page.title,
+      description: page.description,
+      url: new URL(path, SITE_ORIGIN).toString(),
+      locale: language === 'es' ? 'es_PE' : 'en_US',
+      alternateLocale: language === 'es' ? 'en_US' : 'es_PE',
+    },
+  };
 }
 
 export default async function RoutePage({ params }: Props) {

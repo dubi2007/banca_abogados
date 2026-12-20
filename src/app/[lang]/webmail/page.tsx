@@ -2,9 +2,22 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import WebmailClient from '../../components/WebmailClient';
 
-export const metadata: Metadata = {
-  title: 'Webmail | Faynshteyn Abogados',
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  const english = lang === 'en';
+
+  return {
+    title: english ? 'Webmail' : 'Correo institucional',
+    description: english
+      ? 'Secure email access for Faynshteyn Abogados team members.'
+      : 'Acceso al correo institucional para el equipo de Faynshteyn Abogados.',
+    robots: { index: false, follow: true },
+  };
+}
 
 export function generateStaticParams() {
   return [{ lang: 'es' }, { lang: 'en' }];
