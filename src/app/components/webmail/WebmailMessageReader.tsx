@@ -79,10 +79,10 @@ export default function WebmailMessageReader({
   if (loadingMessage) {
     return (
       <div className="flex flex-col bg-paper">
-        <div className="flex flex-1 items-center justify-center p-12 text-xs text-ink-muted">
-          <Loader2 size={20} className="mr-2.5 animate-spin text-gold-dark" />
+        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-1 items-center justify-center p-12 text-xs text-ink-muted">
+          <Loader2 aria-hidden="true" size={20} className="mr-2.5 motion-safe:animate-spin text-gold-dark" />
           <span>
-            {english ? 'Loading message content...' : 'Descargando contenido del correo...'}
+            {english ? 'Loading message content…' : 'Descargando contenido del correo…'}
           </span>
         </div>
       </div>
@@ -155,9 +155,9 @@ export default function WebmailMessageReader({
                     onMoveMessage(selectedMessage.uid, e.target.value);
                   }
                 }}
-                className="min-h-8 cursor-pointer border border-line bg-paper py-1 pr-2 pl-7 text-xs font-medium text-ink hover:border-gold-dark focus:outline-none"
+                className="min-h-8 cursor-pointer border border-line bg-paper py-1 pr-2 pl-7 text-xs font-medium text-ink hover:border-gold-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
               >
-                <option value="">{english ? 'Move to...' : 'Mover a...'}</option>
+                <option value="">{english ? 'Move to…' : 'Mover a…'}</option>
                 {folders
                   .filter((f) => f.path !== activeFolder)
                   .map((f) => (
@@ -172,6 +172,7 @@ export default function WebmailMessageReader({
               type="button"
               onClick={() => onMarkUnread(selectedMessage.uid)}
               title={english ? 'Mark as unread' : 'Marcar como no leído'}
+              aria-label={english ? 'Mark as unread' : 'Marcar como no leído'}
               className="inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
             >
               <Mail size={14} />
@@ -182,6 +183,7 @@ export default function WebmailMessageReader({
               type="button"
               onClick={() => printEmailMessage(selectedMessage, lang)}
               title={english ? 'Print message' : 'Imprimir correo'}
+              aria-label={english ? 'Print message' : 'Imprimir correo'}
               className="inline-flex min-h-8 cursor-pointer items-center gap-1 border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"
             >
               <Printer size={14} />

@@ -79,19 +79,36 @@ export default function WebmailComposeModal({
   const [composeNotice, setComposeNotice] = useState<ComposeNotice | null>(null);
 
   const editorRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const initialHtmlRef = useRef(initialHtml);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const sent = useRef(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const closeDialog = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    const dialog = dialogRef.current;
+    if (dialog?.open) dialog.close();
+    onClose();
+  };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (editorRef.current) {
-        editorRef.current.innerHTML = initialHtml;
-        editorRef.current.focus();
-      }
-    }, 20);
-    return () => window.clearTimeout(timer);
-  }, [initialHtml]);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    if (editorRef.current) {
+      editorRef.current.innerHTML = initialHtmlRef.current;
+      editorRef.current.focus();
+    }
+    return () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      if (dialog.open) dialog.close();
+    };
+  }, []);
 
   const composeTitle = () => {
     if (mode === 'reply') return english ? 'Reply to Message' : 'Responder Correo';
@@ -107,10 +124,10 @@ export default function WebmailComposeModal({
 
   const handleInsertLink = () => {
     const url = window.prompt(
-      english ? 'Enter link URL (https://...):' : 'Ingrese la URL del enlace (https://...):',
-      'https://',
+      english ? 'Enter link URL (e.g. https://example.com):' : 'Ingrese la URL del enlace (p. ej., https://example.com):',
+      'https://example.com',
     );
-    if (!url || url === 'https://') return;
+    if (!url || url === 'https://example.com') return;
     const safe = safeEmailLink(url);
     if (safe) execFormat('createLink', safe);
   };
@@ -246,7 +263,7 @@ export default function WebmailComposeModal({
           : (english ? 'Message accepted by the mail server.' : 'El servidor de correo aceptó el mensaje.'),
       });
       onSent();
-      setTimeout(onClose, data.sentCopySaved === false ? 3500 : 900);
+      closeTimer.current = window.setTimeout(closeDialog, data.sentCopySaved === false ? 3500 : 900);
     } catch {
       setComposeNotice({
         type: 'err',
@@ -261,11 +278,14 @@ export default function WebmailComposeModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      onCancel={(event) => {
+        event.preventDefault();
+        closeDialog();
+      }}
       aria-labelledby="compose-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/65 p-3 sm:p-5"
+      className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none items-center justify-center overflow-y-auto overscroll-contain border-0 bg-black/65 p-3 sm:p-5 open:flex"
     >
       <div
         onDragOver={(e) => {
@@ -291,11 +311,11 @@ export default function WebmailComposeModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeDialog}
             className="cursor-pointer text-white/80 hover:text-gold"
             aria-label={english ? 'Close' : 'Cerrar'}
           >
-            <X size={18} />
+            <X aria-hidden="true" size={18} />
           </button>
         </div>
 
@@ -305,6 +325,9 @@ export default function WebmailComposeModal({
         >
           {composeNotice && (
             <div
+              role={composeNotice.type === 'err' ? 'alert' : 'status'}
+              aria-live={composeNotice.type === 'err' ? 'assertive' : 'polite'}
+              aria-atomic="true"
               className={`mb-4 flex items-center gap-2 border p-3 text-xs ${
                 composeNotice.type === 'ok'
                   ? 'border-emerald-700/30 bg-emerald-950/5 text-emerald-900'
@@ -413,7 +436,7 @@ export default function WebmailComposeModal({
               aria-label={english ? 'Text format' : 'Formato de texto'}
               defaultValue="P"
               onChange={(e) => execFormat('formatBlock', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus:outline-none"
+              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="P">{english ? 'Normal' : 'Texto normal'}</option>
               <option value="H2">{english ? 'Heading' : 'Título grande'}</option>
@@ -425,7 +448,7 @@ export default function WebmailComposeModal({
               aria-label={english ? 'Font size' : 'Tamaño de fuente'}
               defaultValue="3"
               onChange={(e) => execFormat('fontSize', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus:outline-none"
+              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="2">{english ? 'Small' : 'Pequeña'}</option>
               <option value="3">{english ? 'Normal' : 'Mediana'}</option>
@@ -437,7 +460,7 @@ export default function WebmailComposeModal({
               aria-label={english ? 'Text color' : 'Color de texto'}
               defaultValue="#181b1f"
               onChange={(e) => execFormat('foreColor', e.target.value)}
-              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus:outline-none"
+              className="mr-1 h-7 cursor-pointer border border-line bg-paper px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark"
             >
               <option value="#181b1f">{english ? 'Ink Black' : 'Negro tinta'}</option>
               <option value="#75541f">{english ? 'Corporate Gold' : 'Dorado estudio'}</option>
@@ -452,6 +475,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('bold')}
               title={english ? 'Bold' : 'Negrita'}
+              aria-label={english ? 'Bold' : 'Negrita'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Bold size={14} />
@@ -460,6 +484,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('italic')}
               title={english ? 'Italic' : 'Cursiva'}
+              aria-label={english ? 'Italic' : 'Cursiva'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Italic size={14} />
@@ -468,6 +493,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('underline')}
               title={english ? 'Underline' : 'Subrayado'}
+              aria-label={english ? 'Underline' : 'Subrayado'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Underline size={14} />
@@ -476,6 +502,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('strikeThrough')}
               title={english ? 'Strikethrough' : 'Tachado'}
+              aria-label={english ? 'Strikethrough' : 'Tachado'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Strikethrough size={14} />
@@ -487,6 +514,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('justifyLeft')}
               title={english ? 'Align left' : 'Alinear a la izquierda'}
+              aria-label={english ? 'Align left' : 'Alinear a la izquierda'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <AlignLeft size={14} />
@@ -495,6 +523,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('justifyCenter')}
               title={english ? 'Align center' : 'Centrar'}
+              aria-label={english ? 'Align center' : 'Centrar'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <AlignCenter size={14} />
@@ -503,6 +532,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('justifyRight')}
               title={english ? 'Align right' : 'Alinear a la derecha'}
+              aria-label={english ? 'Align right' : 'Alinear a la derecha'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <AlignRight size={14} />
@@ -511,6 +541,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('justifyFull')}
               title={english ? 'Justify' : 'Justificar'}
+              aria-label={english ? 'Justify' : 'Justificar'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <AlignJustify size={14} />
@@ -522,6 +553,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('insertUnorderedList')}
               title={english ? 'Bulleted list' : 'Lista con viñetas'}
+              aria-label={english ? 'Bulleted list' : 'Lista con viñetas'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <List size={14} />
@@ -530,6 +562,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('insertOrderedList')}
               title={english ? 'Numbered list' : 'Lista numerada'}
+              aria-label={english ? 'Numbered list' : 'Lista numerada'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <ListOrdered size={14} />
@@ -538,6 +571,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('formatBlock', 'BLOCKQUOTE')}
               title={english ? 'Quote block' : 'Cita'}
+              aria-label={english ? 'Quote block' : 'Cita'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Quote size={14} />
@@ -546,6 +580,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={handleInsertLink}
               title={english ? 'Insert link' : 'Insertar enlace'}
+              aria-label={english ? 'Insert link' : 'Insertar enlace'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Link2 size={14} />
@@ -554,6 +589,7 @@ export default function WebmailComposeModal({
               type="button"
               onClick={() => execFormat('removeFormat')}
               title={english ? 'Clear formatting' : 'Limpiar formato'}
+              aria-label={english ? 'Clear formatting' : 'Limpiar formato'}
               className="grid size-7 cursor-pointer place-items-center border border-transparent text-ink hover:border-line hover:bg-paper"
             >
               <Eraser size={14} />
@@ -602,7 +638,7 @@ export default function WebmailComposeModal({
             role="textbox"
             aria-multiline="true"
             aria-label={english ? 'Email message body' : 'Cuerpo del correo'}
-            className="min-h-60 flex-1 overflow-y-auto border border-line bg-paper p-4 text-sm leading-relaxed text-ink focus:border-gold-dark focus:outline-none [&_a]:text-gold-dark [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-gold [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+            className="min-h-60 flex-1 overflow-y-auto border border-line bg-paper p-4 text-sm leading-relaxed text-ink focus:border-gold-dark focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold-dark [&_a]:text-gold-dark [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-gold [&_blockquote]:pl-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
           />
 
           <div className="mt-3">
@@ -665,38 +701,42 @@ export default function WebmailComposeModal({
             <button
               type="button"
               onClick={handleSaveDraft}
+              aria-busy={savingDraft}
               disabled={savingDraft || sendingEmail || sent.current}
               className="inline-flex min-h-10 cursor-pointer items-center gap-2 border border-line bg-parchment px-4 text-xs font-medium text-ink hover:border-gold-dark disabled:opacity-50"
             >
               {savingDraft ? (
-                <Loader2 size={14} className="animate-spin" />
+                <Loader2 aria-hidden="true" size={14} className="motion-safe:animate-spin" />
               ) : (
-                <Save size={14} />
+                <Save aria-hidden="true" size={14} />
               )}
-              <span>{english ? 'Save Draft' : 'Guardar borrador'}</span>
+              <span>{savingDraft
+                ? (english ? 'Saving…' : 'Guardando…')
+                : (english ? 'Save Draft' : 'Guardar borrador')}</span>
             </button>
 
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={closeDialog}
                 className="inline-flex min-h-10 cursor-pointer items-center border border-line px-4 text-xs font-medium text-ink hover:border-ink"
               >
                 {english ? 'Cancel' : 'Cancelar'}
               </button>
               <button
                 type="submit"
+                aria-busy={sendingEmail}
                 disabled={sendingEmail || savingDraft || sent.current}
                 className="button-primary min-h-10 cursor-pointer px-5 py-2 text-xs disabled:opacity-60"
               >
                 {sendingEmail ? (
                   <>
-                    <Loader2 size={15} className="animate-spin" />
-                    <span>{english ? 'Sending...' : 'Enviando...'}</span>
+                    <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />
+                    <span>{english ? 'Sending…' : 'Enviando…'}</span>
                   </>
                 ) : (
                   <>
-                    <Send size={15} />
+                    <Send aria-hidden="true" size={15} />
                     <span>{english ? 'Send Email' : 'Enviar Correo'}</span>
                   </>
                 )}
@@ -705,6 +745,6 @@ export default function WebmailComposeModal({
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

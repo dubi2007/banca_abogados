@@ -33,7 +33,3 @@
 .track[data-paused="true"] {
   animation-play-state: paused;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .track:not([data-paused]) { animation-play-state: paused; }
-}

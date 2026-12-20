@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { contactLimits, contactServices } from '../../utils/contact';
 
@@ -26,7 +27,7 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
     if (submitting.current) return;
     submitting.current = true;
     setSending(true);
-    setStatus(language === 'en' ? 'Sending...' : 'Enviando...');
+    setStatus(language === 'en' ? 'Sending…' : 'Enviando…');
 
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
@@ -89,7 +90,8 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
       </label>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
         <button type="submit" className="button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60" disabled={sending}>
-          {labels.submit}
+          {sending && <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />}
+          {sending ? (language === 'en' ? 'Sending…' : 'Enviando…') : labels.submit}
         </button>
         <p className="text-sm" role="status">{status}</p>
       </div>
