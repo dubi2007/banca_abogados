@@ -3,6 +3,7 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
+const MAIL_DOMAIN = 'faynshteynjuridico.com';
 const PROTECTED_ACCOUNTS = [
     'admin', 'gerencia', 'administrador', 'root', 'postmaster', 'soporte', 'sistemas',
     'seguridad', 'finanzas', 'tesoreria', 'bancos', 'dominios', 'faynshte',
@@ -85,7 +86,8 @@ if (!is_array($data) || !is_string($data['nonce'] ?? null)) finish(400, 'invalid
 $now = time();
 if (($data['aud'] ?? '') !== 'faynshteyn-recovery-v1' || !is_int($data['ts'] ?? null) ||
     abs($now - $data['ts']) > 60 || !preg_match('/^[a-f0-9]{48}$/D', $data['nonce'] ?? '')) finish(403, 'expired');
-if (!in_array($data['action'] ?? null, ['check', 'reset', 'admin-list', 'admin-reset', 'admin-create', 'admin-delete'], true)) finish(400, 'invalid');
+$dashboard = in_array($data['action'] ?? null, ['admin-view','admin-setting'], true);
+if (!$dashboard && !in_array($data['action'] ?? null, ['check', 'reset', 'admin-list', 'admin-reset', 'admin-create', 'admin-delete'], true)) finish(400, 'invalid');
 $deleting = $data['action'] === 'admin-delete';
 $creating = $data['action'] === 'admin-create';
 $audit['action'] = $data['action'];
@@ -95,10 +97,10 @@ if ($admin) {
     $audit['actor'] = $data['actor'];
     if (is_string($data['clientIp'] ?? null) && filter_var($data['clientIp'], FILTER_VALIDATE_IP))
         $audit['client_ip'] = $data['clientIp'];
-    if (!permit('admin:' . $data['action'], $data['action'] === 'admin-list' ? 30 : 5, 300))
+    if (!permit('admin:' . $data['action'], in_array($data['action'], ['admin-list','admin-view'], true) ? 45 : 5, 300))
         finish(429, 'throttled');
 }
-$check = in_array($data['action'], ['check', 'admin-list'], true);
+$check = $dashboard || in_array($data['action'], ['check', 'admin-list'], true);
 if (!$check) {
     $client = $data['clientIp'] ?? null;
     if (is_string($client) && filter_var($client, FILTER_VALIDATE_IP)) $audit['client_ip'] = $client;
@@ -140,6 +142,7 @@ try {
     finish(503, 'configuration');
 }
 if (!is_string($token) || !preg_match('/^[a-zA-Z0-9_-]{20,150}$/D', $token)) finish(503, 'configuration');
+if ($dashboard) dashboard($data);
 $path = match ($data['action']) {
     'check', 'admin-list' => 'list_pops?skip_main=1',
     'admin-create' => 'add_pop',
@@ -203,3 +206,172 @@ if ($creating && preg_match('/quota|disk space|maximum number of email/i', $erro
 if (preg_match('/strength|too weak|minimum password|password must/i', $errors)) finish(200, 'policy');
 if (preg_match('/denied|not authorized|not permitted|disabled/i', $errors)) finish(200, 'denied');
 finish(200, 'rejected');
+
+
+
+function panelCall(string $method, array $params = [], bool $legacy = false): array {
+    global $token;
+    $url = 'https://paul.ihost1001.com:2083/' . ($legacy ? 'json-api/cpanel' : 'execute/' . $method);
+    if ($legacy) $params += ['cpanel_jsonapi_user'=>'faynshte','cpanel_jsonapi_apiversion'=>2,
+        'cpanel_jsonapi_module'=>'EmailTrack','cpanel_jsonapi_func'=>'search'];
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER=>true, CURLOPT_FOLLOWLOCATION=>false,
+        CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
+        CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>7,
+        CURLOPT_HTTPHEADER=>['Accept: application/json','Authorization: cpanel faynshte:'.$token],
+        CURLOPT_POSTFIELDS=>http_build_query($params, '', '&', PHP_QUERY_RFC3986),
+    ]);
+    $raw = curl_exec($ch);
+    if (!is_string($raw) || curl_getinfo($ch, CURLINFO_HTTP_CODE) !== 200) finish(502,'unknown');
+    $body = json_decode($raw,true);
+    $r = $legacy ? ($body['cpanelresult'] ?? []) : ($body['result'] ?? $body);
+    if (!is_array($r) || ($legacy ? (int)($r['event']['result'] ?? 0) : ($r['status'] ?? 0)) !== 1
+        || !empty($r['error']) || !empty($r['errors'])) finish(200,'denied');
+    return is_array($r['data'] ?? null) ? $r['data'] : [];
+}
+
+function corporate(mixed $email): bool {
+    return is_string($email) && preg_match('/^[a-z0-9][a-z0-9._-]{0,63}@faynshteynjuridico\.com$/D',$email)
+        && filter_var($email,FILTER_VALIDATE_EMAIL);
+}
+
+function mailboxUsage(): array {
+    $rows = panelCall('Email/list_pops_with_disk',['domain'=>MAIL_DOMAIN,'skip_main'=>1,'infinitylang'=>0]);
+    $boxes = [];
+    foreach ($rows as $row) {
+        $email = strtolower($row['login'] ?? $row['email'] ?? '');
+        if (!corporate($email)) continue;
+        $quota = $row['_diskquota'] ?? null;
+        $used = $row['_diskused'] ?? null;
+        $boxes[$email] = ['email'=>$email,
+            'used'=>is_numeric($used) ? (int)$used : null,
+            'quota'=>is_numeric($quota) ? (int)$quota : null,
+            'paused'=>isset($row['suspended_login']) ? (bool)(int)$row['suspended_login'] : null];
+    }
+    if (!isset($boxes['gaa@'.MAIL_DOMAIN])) finish(200,'unavailable');
+    return $boxes;
+}
+
+function routes(): array {
+    $routes = [];
+    foreach (panelCall('Email/list_forwarders',['domain'=>MAIL_DOMAIN]) as $row) {
+        $source = strtolower($row['dest'] ?? $row['address'] ?? '');
+        $to = strtolower($row['forward'] ?? $row['forwarder'] ?? '');
+        if (!corporate($source)) finish(200,'unavailable');
+        $routes[] = ['email'=>$source,'to'=>corporate($to) ? $to : null];
+    }
+    return $routes;
+}
+
+function dashboard(array $data): never {
+    global $audit, $private;
+    $tool = $data['tool'] ?? '';
+    if (!is_string($tool)) finish(400,'invalid');
+    if ($data['action']==='admin-view') {
+        if ($tool==='usage') finish(200,'view',['rows'=>array_values(mailboxUsage())]);
+        if ($tool==='history') {
+            $fp = @fopen($private.'/audit.jsonl','rb');
+            if (!$fp) finish(503,'audit');
+            if (filesize($private.'/audit.jsonl') > 262144) fseek($fp,-262144,SEEK_END);
+            $rows=[];
+            while (($line=fgets($fp))!==false) {
+                $row=json_decode($line,true);
+                if (!isset($row['actor']) || in_array($row['action'],['admin-list','admin-view'],true)) continue;
+                $rows[]=array_intersect_key($row,array_flip(['utc','action','email','result','actor','detail']));
+            }
+            fclose($fp);
+            finish(200,'view',['rows'=>array_slice(array_reverse($rows),0,80)]);
+        }
+        if ($tool==='delivery') {
+            $rows=[];
+            foreach (panelCall('search',['success'=>1,'defer'=>1,'failure'=>1,'inprogress'=>1,
+                'api2_paginate'=>1,'api2_paginate_size'=>100],true) as $item) {
+                $email=strtolower($item['sender'] ?? '');
+                if (!corporate($email)) continue;
+                $rows[]=['email'=>$email,'to'=>substr((string)($item['recipient'] ?? ''),0,254),
+                    'utc'=>gmdate('c',(int)($item['sendunixtime'] ?? 0)),
+                    'result'=>substr((string)($item['type'] ?? ''),0,20),
+                    'detail'=>substr((string)($item['message'] ?? ''),0,180)];
+            }
+            usort($rows,static fn($a,$b)=>strcmp($b['utc'],$a['utc']));
+            finish(200,'view',['rows'=>array_slice($rows,0,80)]);
+        }
+        if ($tool==='routes') finish(200,'view',['rows'=>routes()]);
+        if ($tool==='spam') {
+            $prefs=panelCall('SpamAssassin/get_user_preferences');
+            $score=$prefs['required_score'] ?? null;
+            foreach ($prefs as $pref) if (is_array($pref) && ($pref['preference'] ?? '')==='required_score') $score=$pref['value'] ?? null;
+            finish(200,'view',['rows'=>[['score'=>is_numeric($score)?(float)$score:null]]]);
+        }
+        finish(400,'invalid');
+    }
+    $email=$data['email'] ?? '';
+    $value=$data['value'] ?? '';
+    if (!is_string($value) || !in_array($tool,['suspend','resume','quota','forward','unforward','group','away','back','spam'],true)) finish(400,'invalid');
+    $audit['action']='admin-'.$tool;
+    $audit['email']=$tool==='spam'?null:$email;
+    if ($tool==='spam') {
+        if ($email!==MAIL_DOMAIN || !in_array($value,['3','4','5','6','7','8','9','10'],true)) finish(400,'invalid');
+        $method='SpamAssassin/update_user_preference';
+        $args=['preference'=>'required_score','value'=>$value];
+        $audit['detail']=$value;
+    } else {
+        if (!corporate($email)) finish(400,'invalid');
+        $local=explode('@',$email)[0];
+        if (in_array($local,array_merge(PROTECTED_ACCOUNTS,['gaa','webmail','cpanel','whm','webmaster','hostmaster','abuse','mailer-daemon']),true)) finish(403,'protected');
+        $boxes=mailboxUsage();
+        if ($tool!=='group' && !isset($boxes[$email]) && $tool!=='unforward') finish(400,'invalid');
+        $base=['email'=>$local,'domain'=>MAIL_DOMAIN];
+        switch ($tool) {
+            case 'suspend':
+            case 'resume':
+                $method=$tool==='resume'?'Email/unsuspend_login':'Email/suspend_login';
+                $args=['email'=>$email];
+                break;
+            case 'quota':
+                if (!preg_match('/^[0-9]+$/D',$value) || (int)$value<1 || (int)$value>102400 ||
+                    $boxes[$email]['used']===null || (int)$value*1048576<$boxes[$email]['used']) finish(200,'quota');
+                $method='Email/edit_pop_quota';
+                $args=$base+['quota'=>(int)$value];
+                $audit['detail']=$value.' MB';
+                break;
+            case 'away':
+                $parts=explode('|',$value,3);
+                if (count($parts)!==3 || !preg_match('/^[0-9]+$/D',$parts[0]) || !preg_match('/^[0-9]+$/D',$parts[1]) ||
+                    (int)$parts[0]>=(int)$parts[1] || (int)$parts[1]<=time() || !trim($parts[2]) ||
+                    strlen($parts[2])>1200 || str_contains($parts[2],"\0")) finish(400,'invalid');
+                $method='Email/add_auto_responder';
+                $args=$base+['from'=>$email,'subject'=>'Fuera de oficina','body'=>$parts[2],'interval'=>24,
+                    'is_html'=>0,'charset'=>'utf-8','start'=>$parts[0],'stop'=>$parts[1]];
+                break;
+            case 'back':
+                $method='Email/delete_auto_responder';
+                $args=['email'=>$email];
+                break;
+            default:
+                $targets=explode(',',$value);
+                if (count($targets)>20 || ($tool!=='group' && count($targets)!==1)) finish(400,'invalid');
+                $existing=routes();
+                $sources=array_column($existing,'email');
+                if ($tool==='group' && (isset($boxes[$email]) || in_array($email,$sources,true) || count($targets)<2)) finish(200,'exists');
+                foreach ($targets as $to) {
+                    if (!corporate($to) || $to===$email) finish(403,'protected');
+                    if ($tool!=='unforward' && (!isset($boxes[$to]) || in_array($to,$sources,true)
+                        || in_array($email,array_column($existing,'to'),true))) finish(403,'protected');
+                }
+                if ($tool==='unforward') {
+                    if (!in_array(['email'=>$email,'to'=>$value],$existing,true)) finish(400,'invalid');
+                    $method='Email/delete_forwarder';
+                    $args=['address'=>$email,'forwarder'=>$value];
+                } else {
+                    $method='Email/add_forwarder';
+                    $args=['domain'=>MAIL_DOMAIN,'email'=>$email,'fwdopt'=>'fwd','fwdemail'=>$value];
+                }
+                $audit['detail']=$value;
+        }
+    }
+    if (!recordEvent(0,'attempt')) finish(503,'audit');
+    panelCall($method,$args);
+    finish(200,'applied');
+}

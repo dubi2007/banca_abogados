@@ -40,7 +40,14 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
         }
         if ($fields['password'] !== 'Test&+% example!' || $fields['email'] !== 'user@faynshteynjuridico.com') exit('incorrect form');
     }
-    function curl_exec($c) {return $GLOBALS['argv'][2];}
+    function curl_exec($c) {
+        if(str_contains($c,'list_pops_with_disk')) return json_encode(['status'=>1,'data'=>[
+            ['login'=>'gaa@faynshteynjuridico.com','_diskused'=>0,'_diskquota'=>1048576,'suspended_login'=>0],
+            ['login'=>'user@faynshteynjuridico.com','_diskused'=>2097152,'_diskquota'=>4194304,'suspended_login'=>1]
+        ]]);
+        if(str_contains($c,'list_forwarders')) return '{"status":1,"data":[]}';
+        return $GLOBALS['argv'][2];
+    }
     function curl_getinfo($c,$o) {return 200;}`);
   // Windows file modes do not expose POSIX permissions.
   if (process.platform === 'win32') source = source.replace('fileperms($private)', '0700').replace('fileperms($credentials)', '0600');
@@ -55,6 +62,7 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
     assert.equal(run.status,0,run.stderr);
     const output = JSON.parse(run.stdout);
     if (output.result === 'listed') return output.mailboxes;
+    if (output.result === 'view') return output.rows;
     return output.result;
   };
   const make = (name='user') => ({aud:'faynshteyn-recovery-v1', ts:Math.floor(Date.now()/1000),
@@ -67,6 +75,18 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
   writeFileSync(join(home,'webmail-credential.php'),"<?php return 'test_private_token_example';",{mode:0o600});
   assert.equal(execute({...make(),action:'check'}),'ready');
   const actor = 'gaa@faynshteynjuridico.com';
+  const admin=(tool,value='',name='user')=>({...make(name),action:'admin-setting',actor,tool,value});
+  const usage=execute({...admin('usage'),action:'admin-view'});
+  assert.equal(usage[1].used,2097152);
+  assert.equal(usage[1].paused,true);
+  assert.equal(execute(admin('suspend','','gaa')),'protected');
+  assert.equal(execute(admin('forward','other@external.org')),'protected');
+  assert.equal(execute(admin('quota','1')),'quota');
+  assert.equal(execute(admin('quota','10')),'applied');
+  assert.equal(execute(admin('forward',actor)),'applied');
+  const history=execute({...admin('history'),action:'admin-view'});
+  assert.ok(history.some(row=>row.action==='admin-quota' && row.result==='applied'));
+  assert.doesNotMatch(JSON.stringify(history),/Test&|private_token|password|signature/);
   assert.equal(execute({...make(),action:'admin-list'}),'denied');
   assert.deepEqual(execute({...make(),action:'admin-list',actor}, JSON.stringify({status:1,data:[
     {login:actor}, {email:'user@faynshteynjuridico.com'}, {login:'user@other.test'}
