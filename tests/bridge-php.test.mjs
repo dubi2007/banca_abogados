@@ -29,6 +29,11 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
     function curl_setopt_array($c,$opts) {return true;}
     function curl_setopt($c,$opt,$value) {
         parse_str($value,$fields);
+        if (str_ends_with($c,'/add_pop')) {
+            if ($fields !== ['email'=>'nuevo','domain'=>'faynshteynjuridico.com','password'=>'Test&+% example!',
+                'quota'=>'1024','send_welcome_email'=>'0']) exit('incorrect create request');
+            return true;
+        }
         if ($fields['password'] !== 'Test&+% example!' || $fields['email'] !== 'user@faynshteynjuridico.com') exit('incorrect form');
     }
     function curl_exec($c) {return $GLOBALS['argv'][2];}
@@ -66,6 +71,11 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
   assert.equal(execute({...make('gerencia'),action:'admin-reset',actor}),'protected');
   assert.equal(execute({...make(),action:'admin-reset',actor:'other@example.org'}),'denied');
   assert.equal(execute({...make(),action:'admin-reset',actor}),'changed');
+  const create = name => ({...make(name),action:'admin-create',actor});
+  assert.equal(execute(create('cpanel')),'protected');
+  assert.equal(execute(create('admin')),'protected');
+  assert.equal(execute(create('nuevo')),'created');
+  assert.equal(execute(create('nuevo'),'{"status":0,"errors":["Account already exists"]}'),'exists');
   assert.equal(execute({...make(),action:'check'},'null'),'unknown');
   assert.equal(execute({...make(),action:'check'},'{"result":false}'),'unknown');
   const first=make('USER');

@@ -434,7 +434,7 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
 
 type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string; clientIp?: string };
 type AdminRequest = {actor: string; clientIp?: string} & (
-  {action: 'admin-list'} | {action: 'admin-reset'; email: string; password: string}
+  {action: 'admin-list'} | {action: 'admin-reset' | 'admin-create'; email: string; password: string}
 );
 async function signedBridge(signingKey: string, request: BridgeRequest | AdminRequest) {
   const body = JSON.stringify({
@@ -526,6 +526,15 @@ export function adminTarget(value: unknown) {
   return email && email !== mailOperator && !email.includes('+') ? email : null;
 }
 
+export function newMailboxTarget(value: unknown) {
+  const email = adminTarget(value);
+  if (!email) return null;
+  const local = email.split('@')[0];
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(local) &&
+    !['cpanel','webmail','whm','abuse','hostmaster','webmaster','mailer-daemon'].includes(local) ? email : null;
+}
+
+type Operation = 'admin-create' | 'admin-reset';
 async function adminAddress(config: RecoveryConfig) {
   const key = accountKey(config, mailOperator);
   const address = await redisCommand<string | null>(config, ['HGET', key + ':profile', 'address']);
@@ -552,14 +561,16 @@ export async function adminMailboxes(config: RecoveryConfig, clientIp?: string) 
     typeof email === 'string' && recoveryMailbox(email) === email);
 }
 
-export async function issueAdminCode(config: RecoveryConfig, session: string, target: string) {
+export async function issueAdminCode(config: RecoveryConfig, session: string, target: string, operation: Operation = 'admin-reset') {
+  const creating = operation === 'admin-create';
+  if (creating && newMailboxTarget(target) !== target) return 'protected';
   if (adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
   const { key, address, fingerprint } = profile;
   const challenge = createRecoveryChallenge();
   const code = String(randomInt(100_000_000)).padStart(8, '0');
-  const binding = digest(config, 'admin-reset', session, target, challenge, code);
+  const binding = digest(config, operation, session, target, challenge, code);
   const result = await redisCommand<number>(config, ['EVAL', `
     if redis.call('GET',KEYS[1]) ~= ARGV[1] then return -1 end
     if redis.call('EXISTS',KEYS[2]) == 1 then return 0 end
@@ -575,17 +586,19 @@ export async function issueAdminCode(config: RecoveryConfig, session: string, ta
   if (result !== 1) return result === 0 ? 'throttled' : 'unconfigured';
   const sent = await requestJson<{id?: string}>('Resend', 'https://api.resend.com/emails',
     'Bearer ' + config.resendKey, JSON.stringify({
-      from: config.from, to: [address], subject: 'Confirmar cambio administrativo de contraseña',
-      text: 'Código para cambiar la contraseña de ' + target + ': ' + code +
+      from: config.from, to: [address], subject: creating ? 'Confirmar creación de buzón' : 'Confirmar cambio administrativo de contraseña',
+      text: (creating ? 'Código para crear el buzón ' : 'Código para cambiar la contraseña de ') + target + ': ' + code +
         '. Vence en 5 minutos. Si no solicitó este cambio, no comparta el código y avise al administrador.',
-    }), 8000, 'admin-reset/' + challenge);
+    }), 8000, operation + '/' + challenge);
   if (!sent?.id) throw new Error('Delivery unavailable');
   return challenge;
 }
 
 export async function adminReset(config: RecoveryConfig, session: string, target: string,
   proof: RecoveryProof, password: string, clientIp: string | undefined,
-  verifyAccess: (email: string, password: string) => Promise<void>) {
+  verifyAccess: (email: string, password: string) => Promise<void>, operation: Operation = 'admin-reset') {
+  const creating = operation === 'admin-create';
+  if (creating && newMailboxTarget(target) !== target) return 'protected';
   if (!config.signingKey || adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
@@ -598,34 +611,36 @@ export async function adminReset(config: RecoveryConfig, session: string, target
     end
     redis.call('DEL',KEYS[2])
     return 1`, 2, key+':admin-pin', key+':admin-code', fingerprint, proof.challenge,
-    digest(config, 'admin-reset', session, target, proof.challenge, proof.code)]);
+    digest(config, operation, session, target, proof.challenge, proof.code)]);
   if (accepted !== 1) return 'invalid';
   const mailboxKey = accountKey(config, target);
   const attempt = createRecoveryChallenge();
   const locked = await redisCommand<number>(config, ['EVAL', `
+    if ARGV[2] == 'admin-create' and redis.call('HEXISTS',KEYS[2],'address') == 1 then return -1 end
     if not redis.call('SET',KEYS[1],ARGV[1],'NX','EX',60) then return 0 end
     redis.call('HSET',KEYS[2],'version',ARGV[1])
-    return 1`, 2, mailboxKey+':changing-password', mailboxKey+':profile', attempt]);
+    return 1`, 2, mailboxKey+':changing-password', mailboxKey+':profile', attempt, operation]);
+  if (locked === -1) return 'previous';
   if (locked !== 1) return 'busy';
   // Only reconcile an ambiguous write, after authorization and one-time proof consumption.
   // Never replay passwd_pop or test credentials after an explicit rejection.
   let reason = 'transport';
   try {
     const res = await signedBridge(config.signingKey, {
-      action:'admin-reset', actor:mailOperator, email:target, password, clientIp,
+      action:operation, actor:mailOperator, email:target, password, clientIp,
     });
     if (res.status === 429) return 'throttled';
     if (res.status >= 400 && res.status < 500) return 'denied';
     reason = 'http_' + res.status;
     if (res.ok) {
       const data = await res.json();
-      if (['changed', 'policy', 'rejected', 'denied'].includes(data?.result)) return String(data.result);
+      if ([creating ? 'created' : 'changed', 'policy', 'rejected', 'denied', 'exists', 'quota'].includes(data?.result)) return String(data.result);
       reason = 'unexpected_result';
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') reason = 'timeout';
   }
-  console.warn('Admin password change acknowledgement missing', reason);
+  console.warn('Mailbox operation acknowledgement missing', operation, reason);
   await new Promise(resolve => setTimeout(resolve, 1500));
   try {
     await verifyAccess(target, password);

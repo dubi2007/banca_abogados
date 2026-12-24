@@ -4,7 +4,7 @@ import { decryptWebmailSession, resolveDefaultMailHosts, verifyImapLogin, WEBMAI
 import { readBoundedJson, isSameSiteJson } from '../../../../utils/webmailInput';
 import {
   adminMailboxes, adminReset, adminTarget, getWebmailRecoveryConfig, issueAdminCode,
-  mailOperator, recoveryProof, WebmailRecoveryProviderError,
+  mailOperator, newMailboxTarget, recoveryProof, WebmailRecoveryProviderError,
 } from '../../../../utils/webmailRecovery';
 
 export const maxDuration = 60;
@@ -25,9 +25,11 @@ export async function POST(request: Request) {
   if (!config?.signingKey) return reply({error:'unavailable'}, 503);
   const ip = process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for')?.trim() : '';
   const clientIp = ip && isIP(ip) ? ip : undefined;
-  const target = adminTarget(data.email);
   const action = data.action;
-  if (action !== 'list' && action !== 'code' && action !== 'reset') return reply({error:'invalid'},400);
+  const creating = action === 'create' || action === 'create-code';
+  const operation = creating ? 'admin-create' : 'admin-reset';
+  const target = creating ? newMailboxTarget(data.email) : adminTarget(data.email);
+  if (!creating && action !== 'list' && action !== 'code' && action !== 'reset') return reply({error:'invalid'},400);
   function audit(result: string) {
     console.info('Mailbox administration', {actor:mailOperator, action, target, clientIp, result});
   }
@@ -38,12 +40,16 @@ export async function POST(request: Request) {
     if (action === 'list') return reply({mailboxes:mailboxes.map(email => ({
       email, enabled: !!adminTarget(email),
     }))});
-    if (!target || !mailboxes.includes(target)) {
+    if (!target || (!creating && !mailboxes.includes(target))) {
       audit('protected');
       return reply({error:'protected'},403);
     }
-    if (action === 'code') {
-      const result = await issueAdminCode(config, token, target);
+    if (creating && mailboxes.includes(target)) {
+      audit('exists');
+      return reply({error:'exists'},409);
+    }
+    if (action === 'code' || action === 'create-code') {
+      const result = await issueAdminCode(config, token, target, operation);
       if (!/^[a-f0-9]{32}$/.test(result)) {
         audit(result);
         return reply({error:result}, result === 'throttled' ? 429 : 403);
@@ -56,9 +62,9 @@ export async function POST(request: Request) {
     if (!proof || typeof password !== 'string' || password.length < 12 || password.length > 128 ||
         /[\r\n\0]/.test(password)) return reply({error:'invalid'},400);
     const result = await adminReset(config, token, target, proof, password, clientIp,
-      (email, password) => verifyImapLogin({ ...resolveDefaultMailHosts(), email, password }));
+      (email, password) => verifyImapLogin({ ...resolveDefaultMailHosts(), email, password }), operation);
     audit(result);
-    if (result === 'changed' || result === 'confirmed_by_imap') return reply({ok:true});
+    if (result === 'created' || result === 'changed' || result === 'confirmed_by_imap') return reply({ok:true});
     return reply({error:result},result === 'throttled' ? 429 : result === 'unknown' ? 502 : 400);
   } catch (e) {
     audit('failed');

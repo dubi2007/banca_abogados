@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
-import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator } from '../src/utils/webmailRecovery.ts';
+import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator, newMailboxTarget } from '../src/utils/webmailRecovery.ts';
+
+test('new mailboxes use only unreserved names in the corporate domain', () => {
+  for (const local of ['admin','gaa','webmail','cpanel','gerencia','a+b','a..b','_name','postmaster']) {
+    assert.equal(newMailboxTarget(local+'@faynshteynjuridico.com'), null);
+  }
+  assert.equal(newMailboxTarget('name@example.org'),null);
+  assert.equal(newMailboxTarget('Nombre.Apellido@faynshteynjuridico.com'),'nombre.apellido@faynshteynjuridico.com');
+});
 
 test('admin proof binds the session and mailbox and does not follow a changed recovery address', async t => {
   const config = {secret:'test',redis:'https://example.test',signingKey:generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({type:'pkcs8',format:'der'}).toString('base64')};
@@ -10,6 +18,7 @@ test('admin proof binds the session and mailbox and does not follow a changed re
     assert.equal(adminTarget(address), null);
   }
   let address='verified@example.org', pin, binding, code, resets=0, checks=0;
+  let expectedAction='admin-reset', previous=false;
   let bridge = () => Response.json({result:'changed'});
   const original = globalThis.fetch;
   t.after(()=>{globalThis.fetch=original});
@@ -26,7 +35,7 @@ test('admin proof binds the session and mailbox and does not follow a changed re
       } else if(keys===2 && data.length===8) {
         result=Number(data[5]===pin && data[7]===binding);
         if(result) binding=undefined;
-      } else if(keys===2) result=1;
+      } else if(keys===2) result=previous && data.at(-1)==='admin-create' ? -1 : 1;
       else assert.fail('unknown operation');
       return Response.json({result:result??null});
     }
@@ -35,7 +44,7 @@ test('admin proof binds the session and mailbox and does not follow a changed re
       code=data.text.match(/\d{8}/)[0];
       return Response.json({id:'fake'});
     }
-    assert.equal(data.action,'admin-reset'); assert.equal(data.actor,mailOperator);
+    assert.equal(data.action,expectedAction); assert.equal(data.actor,mailOperator);
     resets++;
     return bridge();
   };
@@ -71,6 +80,20 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   assert.equal(await reset('session',target),'unknown');
   assert.equal(resets,4);
   assert.equal(checks,2);
+  expectedAction='admin-create';
+  const create=()=>adminReset(config,'session',target,{challenge,code},'example password',undefined,async()=>assert.fail(),'admin-create');
+  challenge=await issueAdminCode(config,'session',target);
+  assert.equal(await create(),'invalid');
+  challenge=await issueAdminCode(config,'session',target,'admin-create');
+  assert.equal(await reset('session',target),'invalid');
+  bridge=()=>Response.json({result:'created'});
+  assert.equal(await create(),'created');
+  assert.equal(await create(),'invalid');
+  assert.equal(resets,5);
+  previous=true;
+  challenge=await issueAdminCode(config,'session',target,'admin-create');
+  assert.equal(await create(),'previous');
+  assert.equal(resets,5);
   address='changed@example.org';
   assert.equal(await operatorConfigured(config),false);
 });
