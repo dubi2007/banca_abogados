@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
-import { adminTarget, adminReset, provisionOperator, issueAdminCode, mailOperator } from '../src/utils/webmailRecovery.ts';
+import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator } from '../src/utils/webmailRecovery.ts';
 
 test('admin proof binds the session and mailbox and does not follow a changed recovery address', async t => {
   const config = {secret:'test',redis:'https://example.test',signingKey:generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({type:'pkcs8',format:'der'}).toString('base64')};
@@ -18,7 +18,6 @@ test('admin proof binds the session and mailbox and does not follow a changed re
       const [op,,keys]=data;
       let result;
       if(op==='HGET') result=address;
-      else if(op==='SET') pin ??= data[2];
       else if(op==='GET') result=pin;
       else if(keys===4) {
         assert.equal(data[7],pin);
@@ -39,7 +38,9 @@ test('admin proof binds the session and mailbox and does not follow a changed re
     resets++;
     return Response.json({result:'changed'});
   };
-  assert.equal(await provisionOperator(config),true);
+  assert.equal(await operatorConfigured(config),false);
+  pin = createHmac('sha256',config.secret).update(JSON.stringify(['operator-address',address])).digest('hex');
+  assert.equal(await operatorConfigured(config),true);
   const challenge=await issueAdminCode(config,'session',target);
   const reset=(s,m)=>adminReset(config,s,m,{challenge,code},'test password only');
   assert.equal(await reset('other',target),'invalid');
@@ -48,5 +49,5 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   assert.equal(await reset('session',target),'invalid');
   assert.equal(resets,1);
   address='changed@example.org';
-  assert.equal(await provisionOperator(config),false);
+  assert.equal(await operatorConfigured(config),false);
 });

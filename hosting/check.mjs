@@ -1,4 +1,4 @@
-import { verifyRecoveryBridge, getWebmailRecoveryConfig, adminMailboxes, provisionOperator } from '../src/utils/webmailRecovery.ts';
+import { verifyRecoveryBridge, getWebmailRecoveryConfig, adminMailboxes, operatorConfigured } from '../src/utils/webmailRecovery.ts';
 
 const key = process.env.WEBMAIL_BRIDGE_SIGNING_KEY;
 if (key && process.env.VERCEL_ENV === 'production') {
@@ -9,7 +9,7 @@ if (key && process.env.VERCEL_ENV === 'production') {
     if (!config) throw new Error('Missing configuration');
     await adminMailboxes(config);
     console.info('Signed admin list passed');
-    console.info(await provisionOperator(config) ? 'Operator address pinned' : 'Operator address unavailable');
+    console.info(await operatorConfigured(config) ? 'Operator address verified' : 'Operator address unavailable');
   } catch (error) {
     console.error('Signed PHP mailbox check failed', error?.status ?? error?.cause?.code ?? 'unavailable');
     process.exitCode = 1;

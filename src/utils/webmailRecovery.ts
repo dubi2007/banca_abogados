@@ -533,12 +533,11 @@ async function adminAddress(config: RecoveryConfig) {
   return { key, address, fingerprint: digest(config, 'operator-address', address) };
 }
 
-// Provision only from a trusted deployment, never from a web request.
-export async function provisionOperator(config: RecoveryConfig) {
+// A lost or mismatched pin must never be recreated from the current recovery profile.
+export async function operatorConfigured(config: RecoveryConfig) {
   const profile = await adminAddress(config);
   if (!profile) return false;
   const pin = profile.key + ':admin-pin';
-  await redisCommand(config, ['SET', pin, profile.fingerprint, 'NX']);
   return await redisCommand(config, ['GET', pin]) === profile.fingerprint;
 }
 
