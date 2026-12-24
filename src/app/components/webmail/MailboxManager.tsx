@@ -63,6 +63,7 @@ export default function MailboxManager({en}: {en:boolean}) {
           {busy ? (en ? 'Processing…' : 'Procesando…') : (en ? 'Refresh' : 'Actualizar')}
         </button>
       </div>
+      {success && <p role="status" className="mt-4 break-words rounded-lg bg-green-50 p-3 text-sm font-medium text-green-900">{message}</p>}
       {!target ? <ul className="mt-4 divide-y divide-line">
         {boxes.map(box => <li key={box.email} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
           <span className="break-all">{box.email}</span>
@@ -84,7 +85,7 @@ export default function MailboxManager({en}: {en:boolean}) {
           const r = await request('reset',{email:target, challenge, password, code:String(fields.get('code'))});
           if (r.ok) {
             clear(); setSuccess(true);
-            setMessage((en ? 'Password changed for ' : 'Contraseña actualizada para ') + target);
+            setMessage((en ? 'Password successfully changed for ' : 'Contraseña cambiada correctamente para ') + target);
           } else {
             if (r.error !== 'invalid') setChallenge('');
             fail(r);
@@ -105,7 +106,7 @@ export default function MailboxManager({en}: {en:boolean}) {
           <button type="button" disabled={busy} onClick={clear}>{en ? 'Cancel' : 'Cancelar'}</button>
         </div>
       </div>}
-      {message && <p role="status" className={'mt-4 break-words rounded-lg p-3 text-sm ' + (success ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900')}>{message}</p>}
+      {!success && message && <p role="alert" className="mt-4 break-words rounded-lg bg-red-50 p-3 text-sm text-red-900">{message}</p>}
     </div>
   );
 }

@@ -584,7 +584,8 @@ export async function issueAdminCode(config: RecoveryConfig, session: string, ta
 }
 
 export async function adminReset(config: RecoveryConfig, session: string, target: string,
-  proof: RecoveryProof, password: string, clientIp?: string) {
+  proof: RecoveryProof, password: string, clientIp: string | undefined,
+  verifyAccess: (email: string, password: string) => Promise<void>) {
   if (!config.signingKey || adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
@@ -606,14 +607,30 @@ export async function adminReset(config: RecoveryConfig, session: string, target
     redis.call('HSET',KEYS[2],'version',ARGV[1])
     return 1`, 2, mailboxKey+':changing-password', mailboxKey+':profile', attempt]);
   if (locked !== 1) return 'busy';
-  const res = await signedBridge(config.signingKey, {
-    action:'admin-reset', actor:mailOperator, email:target, password, clientIp,
-  });
-  if (res.status === 429) return 'throttled';
-  if (!res.ok) throw new Error('Reset result unknown');
-  const data = await res.json();
-  if (data?.result === 'changed' || data?.result === 'policy' || data?.result === 'rejected') {
-    return String(data.result);
+  // Only reconcile an ambiguous write, after authorization and one-time proof consumption.
+  // Never replay passwd_pop or test credentials after an explicit rejection.
+  let reason = 'transport';
+  try {
+    const res = await signedBridge(config.signingKey, {
+      action:'admin-reset', actor:mailOperator, email:target, password, clientIp,
+    });
+    if (res.status === 429) return 'throttled';
+    if (res.status >= 400 && res.status < 500) return 'denied';
+    reason = 'http_' + res.status;
+    if (res.ok) {
+      const data = await res.json();
+      if (['changed', 'policy', 'rejected', 'denied'].includes(data?.result)) return String(data.result);
+      reason = 'unexpected_result';
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') reason = 'timeout';
   }
-  throw new Error('Reset result unknown');
+  console.warn('Admin password change acknowledgement missing', reason);
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  try {
+    await verifyAccess(target, password);
+    return 'confirmed_by_imap';
+  } catch {
+    return 'unknown';
+  }
 }

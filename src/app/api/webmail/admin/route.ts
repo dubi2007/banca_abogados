@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { isIP } from 'node:net';
-import { decryptWebmailSession, verifyImapLogin, WEBMAIL_COOKIE } from '../../../../utils/webmail';
+import { decryptWebmailSession, resolveDefaultMailHosts, verifyImapLogin, WEBMAIL_COOKIE } from '../../../../utils/webmail';
 import { readBoundedJson, isSameSiteJson } from '../../../../utils/webmailInput';
 import {
   adminMailboxes, adminReset, adminTarget, getWebmailRecoveryConfig, issueAdminCode,
@@ -55,12 +55,14 @@ export async function POST(request: Request) {
     const password = data.password;
     if (!proof || typeof password !== 'string' || password.length < 12 || password.length > 128 ||
         /[\r\n\0]/.test(password)) return reply({error:'invalid'},400);
-    const result = await adminReset(config, token, target, proof, password, clientIp);
+    const result = await adminReset(config, token, target, proof, password, clientIp,
+      (email, password) => verifyImapLogin({ ...resolveDefaultMailHosts(), email, password }));
     audit(result);
-    return result === 'changed' ? reply({ok:true}) : reply({error:result},result === 'throttled' ? 429 : 400);
+    if (result === 'changed' || result === 'confirmed_by_imap') return reply({ok:true});
+    return reply({error:result},result === 'throttled' ? 429 : result === 'unknown' ? 502 : 400);
   } catch (e) {
     audit('failed');
     if (e instanceof WebmailRecoveryProviderError && e.status === 429) return reply({error:'throttled'},429);
-    return reply({error:action === 'reset' ? 'unknown' : 'unavailable'},503);
+    return reply({error:'unavailable'},503);
   }
 }

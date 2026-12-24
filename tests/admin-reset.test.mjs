@@ -9,7 +9,8 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   for (const address of [mailOperator, 'admin@faynshteynjuridico.com', target.replace('@','+x@'), 'test@example.org']) {
     assert.equal(adminTarget(address), null);
   }
-  let address='verified@example.org', pin, binding, code, resets=0;
+  let address='verified@example.org', pin, binding, code, resets=0, checks=0;
+  let bridge = () => Response.json({result:'changed'});
   const original = globalThis.fetch;
   t.after(()=>{globalThis.fetch=original});
   globalThis.fetch=async (url,init)=>{
@@ -36,18 +37,40 @@ test('admin proof binds the session and mailbox and does not follow a changed re
     }
     assert.equal(data.action,'admin-reset'); assert.equal(data.actor,mailOperator);
     resets++;
-    return Response.json({result:'changed'});
+    return bridge();
   };
   assert.equal(await operatorConfigured(config),false);
   pin = createHmac('sha256',config.secret).update(JSON.stringify(['operator-address',address])).digest('hex');
   assert.equal(await operatorConfigured(config),true);
-  const challenge=await issueAdminCode(config,'session',target);
-  const reset=(s,m)=>adminReset(config,s,m,{challenge,code},'test password only');
+  let challenge=await issueAdminCode(config,'session',target);
+  let accepts = true;
+  const reset=(s,m)=>adminReset(config,s,m,{challenge,code},'test password only',undefined,async (email,password)=>{
+    checks++;
+    assert.equal(email,target);
+    assert.equal(password,'test password only');
+    if (!accepts) throw new Error('Unconfirmed');
+  });
   assert.equal(await reset('other',target),'invalid');
   assert.equal(await reset('session','other@faynshteynjuridico.com'),'invalid');
   assert.equal(await reset('session',target),'changed');
   assert.equal(await reset('session',target),'invalid');
   assert.equal(resets,1);
+  bridge = () => Response.json({result:'denied'});
+  challenge=await issueAdminCode(config,'session',target);
+  assert.equal(await reset('session',target),'denied');
+  assert.equal(checks,0);
+  bridge = () => Response.json({result:'unknown'},{status:502});
+  challenge=await issueAdminCode(config,'session',target);
+  assert.equal(await reset('session',target),'confirmed_by_imap');
+  assert.equal(await reset('session',target),'invalid');
+  assert.equal(resets,3);
+  assert.equal(checks,1);
+  accepts=false;
+  bridge = () => {throw new Error('Connection lost')};
+  challenge=await issueAdminCode(config,'session',target);
+  assert.equal(await reset('session',target),'unknown');
+  assert.equal(resets,4);
+  assert.equal(checks,2);
   address='changed@example.org';
   assert.equal(await operatorConfigured(config),false);
 });
