@@ -44,7 +44,9 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
       ['-d','extension_dir=' + process.env.PHP_EXT,'-d','extension=openssl'] : []), file,sig,response],
       {input:body,encoding:'utf8'});
     assert.equal(run.status,0,run.stderr);
-    return JSON.parse(run.stdout).result;
+    const output = JSON.parse(run.stdout);
+    if (output.result === 'listed') return output.mailboxes;
+    return output.result;
   };
   const make = (name='user') => ({aud:'faynshteyn-recovery-v1', ts:Math.floor(Date.now()/1000),
     nonce:randomBytes(24).toString('hex'), action:'reset', email:name+'@faynshteynjuridico.com',
@@ -55,12 +57,21 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
   assert.equal(execute({...make(),action:'check'}),'configuration');
   writeFileSync(join(home,'webmail-credential.php'),"<?php return 'test_private_token_example';",{mode:0o600});
   assert.equal(execute({...make(),action:'check'}),'ready');
+  const actor = 'gaa@faynshteynjuridico.com';
+  assert.equal(execute({...make(),action:'admin-list'}),'denied');
+  assert.deepEqual(execute({...make(),action:'admin-list',actor}, JSON.stringify({status:1,data:[
+    {login:actor}, {email:'user@faynshteynjuridico.com'}, {login:'user@other.test'}
+  ]})),[actor, 'user@faynshteynjuridico.com']);
+  assert.equal(execute({...make('gaa'),action:'admin-reset',actor}),'protected');
+  assert.equal(execute({...make('gerencia'),action:'admin-reset',actor}),'protected');
+  assert.equal(execute({...make(),action:'admin-reset',actor:'other@example.org'}),'denied');
+  assert.equal(execute({...make(),action:'admin-reset',actor}),'changed');
   assert.equal(execute({...make(),action:'check'},'null'),'unknown');
   assert.equal(execute({...make(),action:'check'},'{"result":false}'),'unknown');
   const first=make('USER');
   assert.equal(execute(first),'changed');
   assert.equal(execute(first),'nonce');
-  for(let i=0;i<4;i++) assert.equal(execute(make()),'changed');
+  for(let i=0;i<3;i++) assert.equal(execute(make()),'changed');
   assert.equal(execute(make()),'throttled');
   const log = readFileSync(join(home,'webmail-nonces','audit.jsonl'),'utf8');
   assert.doesNotMatch(log,/Test&|private_token|password|signature|admin@other/);

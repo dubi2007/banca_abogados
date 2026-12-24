@@ -27,10 +27,10 @@ function recordEvent(int $http, string $result): bool {
     }
 }
 
-function finish(int $http, string $result): never {
+function finish(int $http, string $result, array $extra = []): never {
     if (!recordEvent($http, $result)) error_log('Webmail audit write failed');
     http_response_code($http);
-    echo json_encode(['result' => $result]);
+    echo json_encode(['result' => $result] + $extra);
     exit;
 }
 // Fixed number of locked counter files even when many IPs connect.
@@ -85,9 +85,18 @@ if (!is_array($data) || !is_string($data['nonce'] ?? null)) finish(400, 'invalid
 $now = time();
 if (($data['aud'] ?? '') !== 'faynshteyn-recovery-v1' || !is_int($data['ts'] ?? null) ||
     abs($now - $data['ts']) > 60 || !preg_match('/^[a-f0-9]{48}$/D', $data['nonce'] ?? '')) finish(403, 'expired');
-if (!in_array($data['action'] ?? null, ['check', 'reset'], true)) finish(400, 'invalid');
+if (!in_array($data['action'] ?? null, ['check', 'reset', 'admin-list', 'admin-reset'], true)) finish(400, 'invalid');
 $audit['action'] = $data['action'];
-$check = $data['action'] === 'check';
+$admin = str_starts_with($data['action'], 'admin-');
+if ($admin) {
+    if (($data['actor'] ?? null) !== 'gaa@faynshteynjuridico.com') finish(403, 'denied');
+    $audit['actor'] = $data['actor'];
+    if (is_string($data['clientIp'] ?? null) && filter_var($data['clientIp'], FILTER_VALIDATE_IP))
+        $audit['client_ip'] = $data['clientIp'];
+    if (!permit('admin:' . $data['action'], $data['action'] === 'admin-list' ? 30 : 5, 300))
+        finish(429, 'throttled');
+}
+$check = in_array($data['action'], ['check', 'admin-list'], true);
 if (!$check) {
     $client = $data['clientIp'] ?? null;
     if (is_string($client) && filter_var($client, FILTER_VALIDATE_IP)) $audit['client_ip'] = $client;
@@ -97,7 +106,8 @@ if (!$check) {
         !filter_var($email, FILTER_VALIDATE_EMAIL)) finish(400, 'invalid');
     $audit['email'] = $email;
     $account = explode('+', explode('@', $email, 2)[0], 2)[0];
-    if (in_array($account, PROTECTED_ACCOUNTS, true)) finish(403, 'protected');
+    if (in_array($account, PROTECTED_ACCOUNTS, true) ||
+        ($admin && ($account === 'gaa' || str_contains($email, '+')))) finish(403, 'protected');
     $password = $data['password'] ?? '';
     if (!is_string($password) || strlen($password) < 12 || strlen($password) > 512 ||
         strpbrk($password, "\r\n\0") !== false) finish(400, 'invalid');
@@ -143,6 +153,25 @@ $json = json_decode($res, true);
 if (!is_array($json)) finish(502, 'unknown');
 $result = array_key_exists('result', $json) ? $json['result'] : $json;
 if (!is_array($result)) finish(502, 'unknown');
+if (($result['status'] ?? null) === 1 && $data['action'] === 'admin-list') {
+    if (!is_array($result['data'] ?? null)) finish(502, 'unknown');
+    $addresses = [];
+    foreach ($result['data'] as $row) {
+        if (!is_array($row)) continue;
+        foreach (['login', 'email'] as $field) {
+            if (!is_string($row[$field] ?? null)) continue;
+            $address = strtolower($row[$field]);
+            if (preg_match('/^[a-z0-9._-]{1,64}@faynshteynjuridico\.com$/D', $address)
+                && filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                $addresses[$address] = true;
+                break;
+            }
+        }
+    }
+    if (!isset($addresses[$data['actor']])) finish(403, 'denied');
+    ksort($addresses);
+    finish(200, 'listed', ['mailboxes' => array_keys($addresses)]);
+}
 if (($result['status'] ?? null) === 1) finish(200, $check ? 'ready' : 'changed');
 if (($result['status'] ?? null) !== 0) finish(502, 'unknown');
 $errors = json_encode($result['errors'] ?? []);

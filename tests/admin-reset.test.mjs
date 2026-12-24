@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { adminTarget, adminReset, provisionOperator, issueAdminCode, mailOperator } from '../src/utils/webmailRecovery.ts';
+
+test('admin proof binds the session and mailbox and does not follow a changed recovery address', async t => {
+  const config = {secret:'test',redis:'https://example.test',signingKey:generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({type:'pkcs8',format:'der'}).toString('base64')};
+  const target = 'test@faynshteynjuridico.com';
+  for (const address of [mailOperator, 'admin@faynshteynjuridico.com', target.replace('@','+x@'), 'test@example.org']) {
+    assert.equal(adminTarget(address), null);
+  }
+  let address='verified@example.org', pin, binding, code, resets=0;
+  const original = globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  globalThis.fetch=async (url,init)=>{
+    const data=JSON.parse(init.body);
+    if(url===config.redis){
+      const [op,,keys]=data;
+      let result;
+      if(op==='HGET') result=address;
+      else if(op==='SET') pin ??= data[2];
+      else if(op==='GET') result=pin;
+      else if(keys===4) {
+        assert.equal(data[7],pin);
+        binding=data[8]; result=1;
+      } else if(keys===2 && data.length===8) {
+        result=Number(data[5]===pin && data[7]===binding);
+        if(result) binding=undefined;
+      } else if(keys===2) result=1;
+      else assert.fail('unknown operation');
+      return Response.json({result:result??null});
+    }
+    if(url==='https://api.resend.com/emails'){
+      assert.deepEqual(data.to,[address]);
+      code=data.text.match(/\d{8}/)[0];
+      return Response.json({id:'fake'});
+    }
+    assert.equal(data.action,'admin-reset'); assert.equal(data.actor,mailOperator);
+    resets++;
+    return Response.json({result:'changed'});
+  };
+  assert.equal(await provisionOperator(config),true);
+  const challenge=await issueAdminCode(config,'session',target);
+  const reset=(s,m)=>adminReset(config,s,m,{challenge,code},'test password only');
+  assert.equal(await reset('other',target),'invalid');
+  assert.equal(await reset('session','other@faynshteynjuridico.com'),'invalid');
+  assert.equal(await reset('session',target),'changed');
+  assert.equal(await reset('session',target),'invalid');
+  assert.equal(resets,1);
+  address='changed@example.org';
+  assert.equal(await provisionOperator(config),false);
+});

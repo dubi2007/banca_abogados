@@ -1,3 +1,5 @@
+import MailboxManager from '../../../components/webmail/MailboxManager';
+import { mailOperator } from '../../../../utils/webmailRecovery';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { decryptWebmailSession, WEBMAIL_COOKIE } from '../../../../utils/webmail';
@@ -25,6 +27,8 @@ export default async function MailAdmin({ params }: { params: Promise<{ lang: st
       <h1 className="mt-8 font-serif text-4xl text-ink sm:text-5xl">
         {en ? 'Manage mailboxes' : 'Administrar buzones'}
       </h1>
+      {session.email === mailOperator && <MailboxManager en={en} />}
+      <h2 className="mt-10 font-serif text-2xl">{en ? "Access via cPanel" : "Acceso por cPanel"}</h2>
       <p className="mt-4 max-w-2xl text-ink-muted">
         {en ? 'Sign in to cPanel with the main hosting account. Open Email Accounts and find the mailbox you want to manage.'
           : 'Ingrese a cPanel con la cuenta principal del hosting. Abra «Cuentas de correo electrónico» y busque el buzón que desea administrar.'}

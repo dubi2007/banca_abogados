@@ -433,8 +433,10 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
 }
 
 type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string; clientIp?: string };
-async function requestBridge(signingKey: string, request: BridgeRequest):
-Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected' | 'throttled'> {
+type AdminRequest = {actor: string; clientIp?: string} & (
+  {action: 'admin-list'} | {action: 'admin-reset'; email: string; password: string}
+);
+async function signedBridge(signingKey: string, request: BridgeRequest | AdminRequest) {
   const body = JSON.stringify({
     aud: 'faynshteyn-recovery-v1', ts: Math.floor(Date.now() / 1000),
     nonce: randomBytes(24).toString('hex'), ...request,
@@ -446,6 +448,12 @@ Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected' | 'throttled'> {
     signal: AbortSignal.timeout(12000),
     headers: { 'Content-Type': 'application/json', 'X-Recovery-Signature': signature },
   });
+  return response;
+}
+
+async function requestBridge(signingKey: string, request: BridgeRequest):
+Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected' | 'throttled'> {
+  const response = await signedBridge(signingKey, request);
   if (request.action === 'reset' && response.status === 429) return 'throttled';
   if (!response.ok) throw new WebmailRecoveryProviderError('cPanel', 'PHP bridge failed', response.status);
   const result: unknown = (await response.json())?.result;
@@ -510,4 +518,103 @@ export async function resetRecoveryMailboxPassword(
     return 'denied';
   }
   return cPanelStatus(response) === 1 ? 'changed' : cPanelRejection(response);
+}
+
+export const mailOperator = 'gaa@faynshteynjuridico.com';
+export function adminTarget(value: unknown) {
+  const email = eligibleRecoveryMailbox(value);
+  return email && email !== mailOperator && !email.includes('+') ? email : null;
+}
+
+async function adminAddress(config: RecoveryConfig) {
+  const key = accountKey(config, mailOperator);
+  const address = await redisCommand<string | null>(config, ['HGET', key + ':profile', 'address']);
+  if (!address || recoveryEmail(address) !== address || recoveryMailbox(address)) return null;
+  return { key, address, fingerprint: digest(config, 'operator-address', address) };
+}
+
+// Provision only from a trusted deployment, never from a web request.
+export async function provisionOperator(config: RecoveryConfig) {
+  const profile = await adminAddress(config);
+  if (!profile) return false;
+  const pin = profile.key + ':admin-pin';
+  await redisCommand(config, ['SET', pin, profile.fingerprint, 'NX']);
+  return await redisCommand(config, ['GET', pin]) === profile.fingerprint;
+}
+
+export async function adminMailboxes(config: RecoveryConfig, clientIp?: string) {
+  if (!config.signingKey) throw new Error('Missing bridge');
+  const res = await signedBridge(config.signingKey, { action: 'admin-list', actor: mailOperator, clientIp });
+  if (!res.ok) throw new WebmailRecoveryProviderError('cPanel', 'list failed', res.status);
+  const data = await res.json();
+  if (data?.result !== 'listed' || !Array.isArray(data.mailboxes) ||
+      !data.mailboxes.includes(mailOperator)) throw new Error('Mailbox list unavailable');
+  return (data.mailboxes as unknown[]).filter((email): email is string =>
+    typeof email === 'string' && recoveryMailbox(email) === email);
+}
+
+export async function issueAdminCode(config: RecoveryConfig, session: string, target: string) {
+  if (adminTarget(target) !== target) return 'protected';
+  const profile = await adminAddress(config);
+  if (!profile) return 'unconfigured';
+  const { key, address, fingerprint } = profile;
+  const challenge = createRecoveryChallenge();
+  const code = String(randomInt(100_000_000)).padStart(8, '0');
+  const binding = digest(config, 'admin-reset', session, target, challenge, code);
+  const result = await redisCommand<number>(config, ['EVAL', `
+    if redis.call('GET',KEYS[1]) ~= ARGV[1] then return -1 end
+    if redis.call('EXISTS',KEYS[2]) == 1 then return 0 end
+    local n = redis.call('INCR',KEYS[3])
+    if n == 1 then redis.call('EXPIRE',KEYS[3],3600) end
+    if n > 8 then return 0 end
+    redis.call('SET',KEYS[2],1,'EX',60)
+    redis.call('DEL',KEYS[4])
+    redis.call('HSET',KEYS[4],'proof',ARGV[2],'id',ARGV[3])
+    redis.call('EXPIRE',KEYS[4],300)
+    return 1`, 4, key+':admin-pin', key+':admin-cooldown', key+':admin-hour', key+':admin-code',
+    fingerprint, binding, challenge]);
+  if (result !== 1) return result === 0 ? 'throttled' : 'unconfigured';
+  const sent = await requestJson<{id?: string}>('Resend', 'https://api.resend.com/emails',
+    'Bearer ' + config.resendKey, JSON.stringify({
+      from: config.from, to: [address], subject: 'Confirmar cambio administrativo de contraseña',
+      text: 'Código para cambiar la contraseña de ' + target + ': ' + code +
+        '. Vence en 5 minutos. Si no solicitó este cambio, no comparta el código y avise al administrador.',
+    }), 8000, 'admin-reset/' + challenge);
+  if (!sent?.id) throw new Error('Delivery unavailable');
+  return challenge;
+}
+
+export async function adminReset(config: RecoveryConfig, session: string, target: string,
+  proof: RecoveryProof, password: string, clientIp?: string) {
+  if (!config.signingKey || adminTarget(target) !== target) return 'protected';
+  const profile = await adminAddress(config);
+  if (!profile) return 'unconfigured';
+  const {key, fingerprint} = profile;
+  const accepted = await redisCommand<number>(config, ['EVAL', `
+    if redis.call('GET',KEYS[1]) ~= ARGV[1] or redis.call('HGET',KEYS[2],'id') ~= ARGV[2] then return 0 end
+    if redis.call('HGET',KEYS[2],'proof') ~= ARGV[3] then
+      if redis.call('HINCRBY',KEYS[2],'tries',1) >= 5 then redis.call('DEL',KEYS[2]) end
+      return 0
+    end
+    redis.call('DEL',KEYS[2])
+    return 1`, 2, key+':admin-pin', key+':admin-code', fingerprint, proof.challenge,
+    digest(config, 'admin-reset', session, target, proof.challenge, proof.code)]);
+  if (accepted !== 1) return 'invalid';
+  const mailboxKey = accountKey(config, target);
+  const attempt = createRecoveryChallenge();
+  const locked = await redisCommand<number>(config, ['EVAL', `
+    if not redis.call('SET',KEYS[1],ARGV[1],'NX','EX',60) then return 0 end
+    redis.call('HSET',KEYS[2],'version',ARGV[1])
+    return 1`, 2, mailboxKey+':changing-password', mailboxKey+':profile', attempt]);
+  if (locked !== 1) return 'busy';
+  const res = await signedBridge(config.signingKey, {
+    action:'admin-reset', actor:mailOperator, email:target, password, clientIp,
+  });
+  if (res.status === 429) return 'throttled';
+  if (!res.ok) throw new Error('Reset result unknown');
+  const data = await res.json();
+  if (data?.result === 'changed' || data?.result === 'policy' || data?.result === 'rejected') {
+    return String(data.result);
+  }
+  throw new Error('Reset result unknown');
 }
