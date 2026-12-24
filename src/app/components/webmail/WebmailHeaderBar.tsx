@@ -6,6 +6,7 @@ import type { Language } from '../../../utils/i18n';
 
 type Props = {
   lang: Language;
+  mailboxAdmin: boolean;
   sessionEmail: string;
   totalCount: number;
   unseenCount: number;
@@ -17,6 +18,7 @@ type Props = {
 
 export default function WebmailHeaderBar({
   lang,
+  mailboxAdmin,
   sessionEmail,
   totalCount,
   unseenCount,
@@ -59,6 +61,11 @@ export default function WebmailHeaderBar({
         aria-label={english ? 'Mailbox actions' : 'Acciones del correo'}
         className="flex flex-wrap items-center gap-2"
       >
+        {mailboxAdmin && (
+          <Link href={`/${lang}/webmail/admin`} prefetch={false} className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-gold-dark hover:border-gold-dark">
+            {english ? 'Manage mailboxes' : 'Administrar buzones'}
+          </Link>
+        )}
         <Link
           href={`/${lang}`}
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line bg-paper px-3 text-xs font-medium text-ink hover:border-gold-dark hover:text-gold-dark"

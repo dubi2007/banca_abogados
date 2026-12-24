@@ -1,3 +1,4 @@
+import { isMailboxAdmin } from '../../../../utils/mailboxAdmin';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
@@ -24,6 +25,7 @@ export async function GET() {
   return NextResponse.json({
     authenticated: true,
     email: creds.email,
+    mailboxAdmin: isMailboxAdmin(creds.email),
     imapHost: creds.imapHost,
     imapPort: creds.imapPort,
     smtpHost: creds.smtpHost,
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     email: creds.email,
+    mailboxAdmin: isMailboxAdmin(creds.email),
     imapHost: creds.imapHost,
     smtpHost: creds.smtpHost,
     needsRecoveryEmail,

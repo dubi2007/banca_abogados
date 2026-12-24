@@ -40,6 +40,7 @@ export default function WebmailClient({ lang }: Props) {
   // Session state
   const [checkingSession, setCheckingSession] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
+  const [mailboxAdmin, setMailboxAdmin] = useState(false);
   const [sessionEmail, setSessionEmail] = useState('');
   const [showRecoveryPrompt, setShowRecoveryPrompt] = useState(false);
 
@@ -173,6 +174,7 @@ export default function WebmailClient({ lang }: Props) {
         if (!active) return;
         if (data?.authenticated) {
           setAuthenticated(true);
+          setMailboxAdmin(data.mailboxAdmin === true);
           setSessionEmail(data.email || '');
           loadFolder('INBOX');
         }
@@ -231,6 +233,7 @@ export default function WebmailClient({ lang }: Props) {
     setLoadingMessage(false);
     setLastSyncedAt(null);
     await fetch('/api/webmail/session', { method: 'DELETE' }).catch(() => null);
+    setMailboxAdmin(false);
     setSessionEmail('');
     setMessages([]);
     setSelectedMessage(null);
@@ -445,7 +448,8 @@ export default function WebmailClient({ lang }: Props) {
     return (
       <WebmailLogin
         lang={lang}
-        onAuthenticated={({ email, needsRecoveryEmail }) => {
+        onAuthenticated={({ email, needsRecoveryEmail, mailboxAdmin }) => {
+          setMailboxAdmin(mailboxAdmin);
           setAuthenticated(true);
           setSessionEmail(email);
           setShowRecoveryPrompt(needsRecoveryEmail);
@@ -459,6 +463,7 @@ export default function WebmailClient({ lang }: Props) {
     <section className="flex min-h-dvh min-w-0 flex-1 flex-col p-3 sm:p-4 lg:h-dvh lg:min-h-[36rem] lg:flex-none">
       <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
         <WebmailHeaderBar
+          mailboxAdmin={mailboxAdmin}
           lang={lang}
           sessionEmail={sessionEmail}
           totalCount={totalCount}
