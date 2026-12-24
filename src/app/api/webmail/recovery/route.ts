@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
 import {
@@ -12,6 +13,7 @@ import {
   beginWebmailPasswordReset,
   checkCPanelEmailAccess,
   createRecoveryChallenge,
+  eligibleRecoveryMailbox,
   getWebmailRecoveryConfig,
   finishWebmailPasswordReset,
   logWebmailRecoveryError,
@@ -108,15 +110,17 @@ export async function POST(request: Request) {
 
       let result: Awaited<ReturnType<typeof resetRecoveryMailboxPassword>> | 'unknown';
       try {
-        result = await resetRecoveryMailboxPassword(config, mailbox, body.password);
+        const ip = process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for')?.trim() : undefined;
+        result = await resetRecoveryMailboxPassword(config, mailbox, body.password, ip && isIP(ip) ? ip : undefined);
       } catch (error) {
         // A lost response does not mean cPanel failed. Verify before asking the user to retry.
         result = 'unknown';
         logWebmailRecoveryError('Webmail recovery password change not acknowledged', error);
       }
-      if (result === 'policy' || result === 'denied' || result === 'rejected') {
+      if (result === 'policy' || result === 'denied' || result === 'rejected' || result === 'throttled') {
         if (result === 'denied') after(() => checkCPanelEmailAccess(config));
         await allowWebmailPasswordResetRetry(config, mailbox, proof.challenge, attempt);
+        if (result === 'throttled') return json({ error: 'throttled' }, 429);
         if (result === 'policy') return json({ error: 'password_rejected' }, 422);
         if (result === 'denied') return json({ error: 'password_change_denied' }, 502);
         logWebmailRecoveryError('Webmail recovery cPanel rejected change',
@@ -147,6 +151,7 @@ export async function POST(request: Request) {
       return json({ error: 'invalid' }, 400);
     }
     if (!token || !session || !sessionMailbox) return json({ error: 'sign_in' }, 401);
+    if (!eligibleRecoveryMailbox(sessionMailbox)) return json({ error: 'protected' }, 403);
 
     if (body.action === 'request_enrollment') {
       const address = recoveryEmail(body.address);

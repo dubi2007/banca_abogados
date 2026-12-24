@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Run PHP without php.ini. The fixture replaces cURL and never contacts a real mailbox.
+test('PHP bridge enforces independent controls and records safe audit fields', { skip: !process.env.PHP_BIN }, t => {
+  const home = mkdtempSync(join(tmpdir(), 'webmail-fixture-'));
+  t.after(() => rmSync(home, {recursive: true, force: true}));
+  mkdirSync(join(home, 'api'));
+  const { privateKey, publicKey } = generateKeyPairSync('ec', {namedCurve:'prime256v1'});
+  let source = readFileSync(new URL('../hosting/recovery.php', import.meta.url), 'utf8')
+    .replace(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/, publicKey.export({format:'pem',type:'spki'}).trim())
+    .replace('php://input', 'php://stdin')
+    .replace('declare(strict_types=1);', `declare(strict_types=1);
+    $_SERVER['HTTPS']='on';
+    $_SERVER['HTTP_HOST']='api.faynshteynjuridico.com';
+    $_SERVER['REQUEST_METHOD']='POST';
+    $_SERVER['REMOTE_ADDR']='192.0.2.8';
+    $_SERVER['CONTENT_TYPE']='application/json; charset=utf-8';
+    $_SERVER['HTTP_X_RECOVERY_SIGNATURE']=$argv[1];
+    const CURLOPT_RETURNTRANSFER=1, CURLOPT_FOLLOWLOCATION=2, CURLOPT_SSL_VERIFYPEER=3,
+        CURLOPT_SSL_VERIFYHOST=4, CURLOPT_CONNECTTIMEOUT=5, CURLOPT_TIMEOUT=6,
+        CURLOPT_HTTPHEADER=7, CURLOPT_POSTFIELDS=8, CURLINFO_HTTP_CODE=9;
+    function curl_init($url) {return $url;}
+    function curl_setopt_array($c,$opts) {return true;}
+    function curl_setopt($c,$opt,$value) {
+        parse_str($value,$fields);
+        if ($fields['password'] !== 'Test&+% example!' || $fields['email'] !== 'user@faynshteynjuridico.com') exit('incorrect form');
+    }
+    function curl_exec($c) {return $GLOBALS['argv'][2];}
+    function curl_getinfo($c,$o) {return 200;}`);
+  // Windows file modes do not expose POSIX permissions.
+  if (process.platform === 'win32') source = source.replace('fileperms($private)', '0700').replace('fileperms($credentials)', '0600');
+  const file = join(home,'api','recovery.php');
+  writeFileSync(file,source);
+  const execute = (data, response = '{"result":{"status":1}}') => {
+    const body = JSON.stringify(data);
+    const sig = sign('sha256', Buffer.from(body), privateKey).toString('base64');
+    const run = spawnSync(process.env.PHP_BIN, ['-n', ...(process.platform === 'win32' ?
+      ['-d','extension_dir=' + process.env.PHP_EXT,'-d','extension=openssl'] : []), file,sig,response],
+      {input:body,encoding:'utf8'});
+    assert.equal(run.status,0,run.stderr);
+    return JSON.parse(run.stdout).result;
+  };
+  const make = (name='user') => ({aud:'faynshteyn-recovery-v1', ts:Math.floor(Date.now()/1000),
+    nonce:randomBytes(24).toString('hex'), action:'reset', email:name+'@faynshteynjuridico.com',
+    password:'Test&+% example!', clientIp:'192.0.2.7'});
+  assert.equal(execute(null),'invalid');
+  assert.equal(execute(make('ADMIN+test')),'protected');
+  assert.equal(execute(make('"admin@other.com"')),'invalid');
+  assert.equal(execute({...make(),action:'check'}),'configuration');
+  writeFileSync(join(home,'webmail-credential.php'),"<?php return 'test_private_token_example';",{mode:0o600});
+  assert.equal(execute({...make(),action:'check'}),'ready');
+  assert.equal(execute({...make(),action:'check'},'null'),'unknown');
+  assert.equal(execute({...make(),action:'check'},'{"result":false}'),'unknown');
+  const first=make('USER');
+  assert.equal(execute(first),'changed');
+  assert.equal(execute(first),'nonce');
+  for(let i=0;i<4;i++) assert.equal(execute(make()),'changed');
+  assert.equal(execute(make()),'throttled');
+  const log = readFileSync(join(home,'webmail-nonces','audit.jsonl'),'utf8');
+  assert.doesNotMatch(log,/Test&|private_token|password|signature|admin@other/);
+  const last=JSON.parse(log.trim().split('\n').at(-1));
+  assert.equal(last.client_ip,'192.0.2.7');
+  assert.equal(last.peer_ip,'192.0.2.8');
+  assert.equal(last.http,429);
+});

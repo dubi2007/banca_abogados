@@ -17,7 +17,8 @@ const errorMessages: Record<string, [string, string]> = {
   address: ['Ingrese una dirección diferente a la del buzón.', 'Enter an address different from your mailbox.'],
   current_password: ['Verifique la contraseña actual o vuelva a iniciar sesión.', 'Check your current password or sign in again.'],
   sign_in: ['Vuelva a iniciar sesión para registrar un correo de recuperación.', 'Sign in again to register a recovery email.'],
-  throttled: ['Espere un momento antes de pedir otro código.', 'Wait before requesting another code.'],
+  throttled: ['Demasiados intentos. Espere unos minutos antes de volver a intentarlo.', 'Too many attempts. Wait a few minutes before trying again.'],
+  protected: ['Contacte al administrador para recuperar esta cuenta.', 'Contact the administrator to recover this account.'],
   code: ['Revise el código de esta solicitud. Si caducó, solicite otro.', 'Check the code for this request. If it expired, request another.'],
   new_password: ['Use entre 12 y 128 caracteres para su nueva contraseña.', 'Use 12 to 128 characters for your new password.'],
   password_rejected: ['El servidor de correo rechazó la contraseña. Pruebe con una más segura.', 'The mail server rejected the password. Try a stronger one.'],
@@ -134,6 +135,10 @@ function RecoveryForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (response.status === 429) {
+        setError(errorMessage('throttled', lang));
+        return;
+      }
       const result = await response.json() as { ok?: true; error?: string; challenge?: string };
       if (!enrolling && challenge && result.error === 'password_change_unconfirmed') {
         setUnconfirmed(true);

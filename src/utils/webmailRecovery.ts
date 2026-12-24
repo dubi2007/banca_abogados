@@ -44,7 +44,7 @@ export function getWebmailRecoveryConfig() {
   const cPanel = httpsOrigin(WEBMAIL_CPANEL_ORIGIN);
   const redis = httpsOrigin(UPSTASH_REDIS_REST_URL);
   if (!secret || Buffer.byteLength(secret) < 32 ||
-      (!signingKey && (!cPanelUsername || !cPanelToken || !cPanel)) ||
+      (!signingKey && (process.env.NODE_ENV === 'production' || !cPanelUsername || !cPanelToken || !cPanel)) ||
       !redis || !redisToken || !resendKey || !from) {
     return null;
   }
@@ -78,6 +78,21 @@ export function recoveryEmail(value: unknown) {
 export function recoveryMailbox(value: unknown) {
   const email = recoveryEmail(value);
   return email?.endsWith(`@${corporateDomain}`) ? email.toLowerCase() : null;
+}
+
+// Keep the login parser separate: protected mailboxes can still sign in.
+const protectedAccounts = new Set([
+  'admin', 'gerencia', 'administrador', 'root', 'postmaster', 'soporte', 'sistemas',
+  'seguridad', 'finanzas', 'tesoreria', 'bancos', 'dominios', 'faynshte',
+]);
+
+export function eligibleRecoveryMailbox(value: unknown) {
+  const email = recoveryMailbox(value);
+  if (!email) return null;
+  const local = email.split('@')[0];
+  if (!/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*$/.test(local) ||
+      protectedAccounts.has(local.split('+')[0])) return null;
+  return email;
 }
 
 export function createRecoveryChallenge() {
@@ -191,7 +206,7 @@ async function redisCommand<T>(
 }
 
 export async function needsWebmailRecoveryEmail(email: string) {
-  const mailbox = recoveryMailbox(email);
+  const mailbox = eligibleRecoveryMailbox(email);
   const config = getWebmailRecoveryConfig();
   if (!mailbox || !config) return false;
 
@@ -242,6 +257,7 @@ export async function sendWebmailRecoveryCode(
   language: 'es' | 'en',
   enrollment?: { address: string; session: string },
 ) {
+  if (eligibleRecoveryMailbox(mailbox) !== mailbox) return;
   const purpose: RecoveryPurpose = enrollment ? 'enroll' : 'reset';
   const key = accountKey(config, mailbox);
   const code = String(randomInt(100_000_000)).padStart(8, '0');
@@ -342,6 +358,7 @@ export function verifyWebmailEnrollmentCode(
 }
 
 export async function beginWebmailPasswordReset(config: RecoveryConfig, mailbox: string, proof: RecoveryProof) {
+  if (eligibleRecoveryMailbox(mailbox) !== mailbox) return null;
   const attempt = createRecoveryChallenge();
   const accepted = await verifyWebmailRecoveryCode(config, mailbox, 'reset', proof, attempt);
   return accepted ? attempt : null;
@@ -415,9 +432,9 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
   return 'rejected';
 }
 
-type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string };
+type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string; clientIp?: string };
 async function requestBridge(signingKey: string, request: BridgeRequest):
-Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected'> {
+Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected' | 'throttled'> {
   const body = JSON.stringify({
     aud: 'faynshteyn-recovery-v1', ts: Math.floor(Date.now() / 1000),
     nonce: randomBytes(24).toString('hex'), ...request,
@@ -429,6 +446,7 @@ Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected'> {
     signal: AbortSignal.timeout(12000),
     headers: { 'Content-Type': 'application/json', 'X-Recovery-Signature': signature },
   });
+  if (request.action === 'reset' && response.status === 429) return 'throttled';
   if (!response.ok) throw new WebmailRecoveryProviderError('cPanel', 'PHP bridge failed', response.status);
   const result: unknown = (await response.json())?.result;
   if (request.action === 'check' && result === 'ready') return 'ready' as const;
@@ -467,10 +485,11 @@ export async function resetRecoveryMailboxPassword(
   config: RecoveryConfig,
   mailbox: string,
   password: string,
-): Promise<'changed' | 'policy' | 'rejected' | 'denied'> {
-  if (recoveryMailbox(mailbox) !== mailbox) throw new Error('Unmanaged mailbox');
+  clientIp?: string,
+): Promise<'changed' | 'policy' | 'rejected' | 'denied' | 'throttled'> {
+  if (eligibleRecoveryMailbox(mailbox) !== mailbox) throw new Error('Unmanaged mailbox');
   if (config.signingKey) {
-    const result = await requestBridge(config.signingKey, { action: 'reset', email: mailbox, password });
+    const result = await requestBridge(config.signingKey, { action: 'reset', email: mailbox, password, clientIp });
     if (result === 'ready') throw new WebmailRecoveryProviderError('cPanel', 'unexpected check response');
     return result;
   }

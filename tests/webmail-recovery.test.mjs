@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { generateKeyPairSync, verify } from 'node:crypto';
-import { resetRecoveryMailboxPassword, verifyRecoveryBridge } from '../src/utils/webmailRecovery.ts';
+import { eligibleRecoveryMailbox, recoveryMailbox, resetRecoveryMailboxPassword, verifyRecoveryBridge } from '../src/utils/webmailRecovery.ts';
+
+test('protected accounts retain login but cannot reset, even with tags and mixed case', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected request'));
+  for (const name of ['admin', 'gerencia', 'administrador', 'root', 'postmaster', 'soporte', 'sistemas',
+    'seguridad', 'finanzas', 'tesoreria', 'bancos', 'dominios', 'faynshte']) {
+    const address = name + '@faynshteynjuridico.com';
+    assert.equal(recoveryMailbox(address), address);
+    assert.equal(eligibleRecoveryMailbox(address), null);
+    assert.equal(eligibleRecoveryMailbox(name.toUpperCase() + '+tag@faynshteynjuridico.com'), null);
+    await assert.rejects(resetRecoveryMailboxPassword({ signingKey }, address, 'test'), /Unmanaged/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  for (const name of ['a..b', '.test', 'test.', '"admin@other"', 'bad!', 'a'.repeat(65)])
+    assert.equal(eligibleRecoveryMailbox(name + '@faynshteynjuridico.com'), null);
+  assert.equal(eligibleRecoveryMailbox(' A.B-1+tag@FAYNSHTEYNJURIDICO.COM '), 'a.b-1+tag@faynshteynjuridico.com');
+});
+
+test('the signed reset carries the client IP and handles PHP throttling without a retry', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async (_, init) => {
+    assert.equal(JSON.parse(init.body).clientIp, '192.0.2.7');
+    return new Response('', { status: 429 });
+  });
+  assert.equal(await resetRecoveryMailboxPassword({ signingKey }, creds.email, 'test', '192.0.2.7'), 'throttled');
+  assert.equal(mock.mock.callCount(), 1);
+});
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 const signingKey = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
