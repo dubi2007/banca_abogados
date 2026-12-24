@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Archive, ArrowRight, Check, ChevronDown, CirclePause, Clock3, FileSpreadsheet, Forward, Inbox, KeyRound, Lock, MailPlus, Plus, RefreshCw, Search, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArrowRight, Check, ChevronDown, CirclePause, Clock3, FileSpreadsheet, Forward, Inbox, KeyRound, Lock, MailPlus, RefreshCw, Search, Send, ShieldCheck, Trash2, Users, X } from 'lucide-react';
 import type { Box } from './MailboxManager';
 
 const domain='faynshteynjuridico.com';
@@ -19,6 +19,12 @@ const tools={
 type Tool=keyof typeof tools;
 type Plan={tool:Tool;email:string;value:string};
 type View='usage'|'history'|'routes'|'delivery'|'spam';
+const esLabel:Record<string,string>={
+  success:'Entregado',failure:'Fallido',defer:'Aplazado',inprogress:'En curso',denied:'Denegado',attempt:'Intento',
+  changed:'Contraseña cambiada',applied:'Aplicado',created:'Creado',deleted:'Eliminado',unknown:'Sin confirmar',
+  reset:'Cambiar contraseña',delete:'Eliminar',create:'Crear',protected:'Protegido',rejected:'Rechazado',
+  throttled:'Límite alcanzado',invalid:'No válido',previous:'Recuperación anterior',busy:'En curso',policy:'Clave rechazada',
+};
 const tabs=[['usage',Inbox,'Buzones','Mailboxes'],['routes',Forward,'Reenvíos y listas','Forwarding & lists'],['delivery',Send,'Entregas','Delivery'],['history',Clock3,'Historial','History'],['spam',ShieldCheck,'Spam','Spam']] as const;
 const bytes=(v:number|null|undefined)=>v==null?'—':v>=1073741824?(v/1073741824).toFixed(1)+' GB':v<1048576?Math.ceil(v/1024)+' KB':Math.ceil(v/1048576)+' MB';
 async function call(action:string,data:object):Promise<Reply>{
@@ -59,6 +65,8 @@ export default function MailDashboard({en,boxes,busy,message,success,reload,crea
   const matches=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase());
   const filtered=boxes.filter(b=>matches(b.email));
   const records=rows.filter(r=>matches([r.email,r.to,r.action,r.result,r.detail].join(' ')));
+  const count=(view==='usage'?filtered:records).length;
+  const label=(key='')=>en?key:esLabel[key]||tools[key as Tool]?.[0]||key;
   const stats=[
     [Inbox,t('Buzones','Mailboxes'),boxes.length||'—'],
     [Archive,t('Espacio utilizado','Storage used'),bytes(used)],
@@ -93,7 +101,7 @@ export default function MailDashboard({en,boxes,busy,message,success,reload,crea
           <Search size={16}/><input type="search" aria-label={t('Buscar','Search')} className="w-full min-w-0 bg-transparent py-2" placeholder={t('Buscar en esta sección','Search this section')} value={query} onChange={e=>search(e.target.value)}/>
         </label>
         {view==='routes'?<button className={button} onClick={()=>open('group')}><Users size={16}/>{title('group')}</button>:
-          <span className="text-xs text-ink-muted">{loading?t('Consultando…','Loading…'):(view==='usage'?filtered:records).length+t(' registros',' entries')}</span>}
+          <span className="text-xs text-ink-muted">{loading?t('Consultando…','Loading…'):count+(count===1?t(' registro',' entry'):t(' registros',' entries'))}</span>}
       </div>}
       {issue && <p role="alert" className="m-4 rounded-lg bg-amber-50 p-3 text-amber-900">{t('El hosting no devolvió estos datos. Pruebe Actualizar o consulte cPanel.','Data unavailable. Refresh or check cPanel.')}</p>}
       {view==='usage' && filtered.map(box=>{
@@ -126,16 +134,17 @@ export default function MailDashboard({en,boxes,busy,message,success,reload,crea
       {view==='spam'?<div className="p-6">
         <h2 className="font-serif text-2xl">SpamAssassin</h2>
         <p className="my-4 max-w-xl leading-6">{t('Umbral de clasificación para todo el dominio. Un valor menor marca más mensajes como spam. Compruebe que el filtro esté activo en cPanel.','Domain-wide threshold. Lower values flag more mail. Confirm the filter is enabled in cPanel.')}</p>
-        <p className="mb-4">{t('Umbral actual','Current threshold')} · {rows[0]?.score??'—'}</p>
+        <p className="mb-4">{rows[0]?.score!=null ? t('Umbral actual','Current threshold')+' · '+rows[0].score :
+          loading?t('Consultando…','Loading…'):t('La API no indica un umbral personalizado. El valor de referencia es 5. Consulte el valor efectivo en cPanel.','No custom score reported. The reference value is 5. Check cPanel for the effective score.')}</p>
         <button className={button} onClick={()=>open('spam',domain,String(rows[0]?.score||5))}>{title('spam')}</button>
       </div>:view!=='usage' && records.map((row,i)=><div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-4 sm:px-6" key={i}>
         <div className="min-w-0 break-words">
-          <p className="text-xs text-ink-muted">{row.utc && new Date(row.utc).toLocaleString(en?'en-US':'es-PE')} {row.action?.replace('admin-','')}</p>
+          <p className="text-xs text-ink-muted">{row.utc && new Date(row.utc).toLocaleString(en?'en-US':'es-PE')} {label(row.action?.replace('admin-',''))}</p>
           <p className="my-1 break-all">{row.email||domain}{row.to && <> <ArrowRight size={14} className="inline"/> {row.to}</>}</p>
           {row.detail&&<p className="text-xs text-ink-muted">{row.detail}</p>}
         </div>
         {view==='routes'?row.to?<button className={button} onClick={()=>open('unforward',row.email,row.to)}>{title('unforward')}</button>:t('Destino externo','External destination'):
-          <span className="rounded-lg bg-parchment px-3 py-1 text-xs">{row.result}</span>}
+          <span className={'rounded-lg px-3 py-1 text-xs '+(row.result==='failure'?'bg-red-50 text-red-900':row.result==='success'?'bg-emerald-50 text-emerald-900':'bg-parchment')}>{label(row.result)}</span>}
       </div>)}
       {view!=='spam'&&!loading&&!issue&&!(view==='usage'?filtered:records).length&&<p className="p-6 text-center text-ink-muted">{t('No hay registros para mostrar.','No matching records.')}</p>}
     </div>

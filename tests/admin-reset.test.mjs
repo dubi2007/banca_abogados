@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
-import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator, newMailboxTarget, deleteMailbox } from '../src/utils/webmailRecovery.ts';
+import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator, newMailboxTarget, deleteMailbox, changeSetting } from '../src/utils/webmailRecovery.ts';
 
 test('new mailboxes use only unreserved names in the corporate domain', () => {
   for (const local of ['admin','gaa','webmail','cpanel','gerencia','a+b','a..b','_name','postmaster']) {
@@ -118,6 +118,22 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   assert.equal(await remove(),'invalid');
   assert.equal(resets,7);
   assert.equal(cleanups,1);
+  previous=false;
+  expectedAction='admin-setting';
+  const setting={tool:'quota',email:target,value:'256'};
+  const change=input=>changeSetting(config,'session',input,[target]);
+  const issued=await change({...setting,action:'setting-code'});
+  const submit={...setting,action:'setting',challenge:issued.challenge,code};
+  assert.deepEqual(await change({...submit,value:'512'}),{error:'invalid'});
+  bridge=()=>Response.json({result:'applied'});
+  assert.deepEqual(await change(submit),{ok:true});
+  assert.deepEqual(await change(submit),{error:'invalid'});
+  const batch={tool:'import',email:'faynshteynjuridico.com',value:'test2@faynshteynjuridico.com'};
+  const ticket=await change({...batch,action:'setting-code'});
+  expectedAction='admin-create';
+  bridge=()=>Response.json({result:'created'});
+  assert.deepEqual(await change({...batch,action:'setting',challenge:ticket.challenge,code,passwords:['fictional passphrase']}),
+    {ok:true,rows:[{email:batch.value,result:'created'}]});
   address='changed@example.org';
   assert.equal(await operatorConfigured(config),false);
 });
