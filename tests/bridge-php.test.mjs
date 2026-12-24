@@ -29,6 +29,10 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
     function curl_setopt_array($c,$opts) {return true;}
     function curl_setopt($c,$opt,$value) {
         parse_str($value,$fields);
+        if (str_ends_with($c,'/delete_pop')) {
+            if ($fields !== ['email'=>'fixture','domain'=>'faynshteynjuridico.com']) exit('incorrect delete');
+            return true;
+        }
         if (str_ends_with($c,'/add_pop')) {
             if ($fields !== ['email'=>'nuevo','domain'=>'faynshteynjuridico.com','password'=>'Test&+% example!',
                 'quota'=>'1024','send_welcome_email'=>'0']) exit('incorrect create request');
@@ -76,6 +80,17 @@ test('PHP bridge enforces independent controls and records safe audit fields', {
   assert.equal(execute(create('admin')),'protected');
   assert.equal(execute(create('nuevo')),'created');
   assert.equal(execute(create('nuevo'),'{"status":0,"errors":["Account already exists"]}'),'exists');
+  const deletion=name=>{
+    const {password,...payload}=make(name);
+    return {...payload, action:'admin-delete',actor,confirmation:payload.email};
+  };
+  assert.equal(execute(deletion('gaa')),'protected');
+  assert.equal(execute(deletion('admin')),'protected');
+  assert.equal(execute({...deletion('fixture'),actor:'other@example.org'}),'denied');
+  assert.equal(execute({...deletion('fixture'),confirmation:actor}),'invalid');
+  const del=deletion('fixture');
+  assert.equal(execute(del),'deleted');
+  assert.equal(execute(del),'nonce');
   assert.equal(execute({...make(),action:'check'},'null'),'unknown');
   assert.equal(execute({...make(),action:'check'},'{"result":false}'),'unknown');
   const first=make('USER');

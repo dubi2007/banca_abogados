@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
-import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator, newMailboxTarget } from '../src/utils/webmailRecovery.ts';
+import { adminTarget, adminReset, operatorConfigured, issueAdminCode, mailOperator, newMailboxTarget, deleteMailbox } from '../src/utils/webmailRecovery.ts';
 
 test('new mailboxes use only unreserved names in the corporate domain', () => {
   for (const local of ['admin','gaa','webmail','cpanel','gerencia','a+b','a..b','_name','postmaster']) {
@@ -19,6 +19,7 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   }
   let address='verified@example.org', pin, binding, code, resets=0, checks=0;
   let expectedAction='admin-reset', previous=false;
+  let present=true, cleanups=0;
   let bridge = () => Response.json({result:'changed'});
   const original = globalThis.fetch;
   t.after(()=>{globalThis.fetch=original});
@@ -35,7 +36,8 @@ test('admin proof binds the session and mailbox and does not follow a changed re
       } else if(keys===2 && data.length===8) {
         result=Number(data[5]===pin && data[7]===binding);
         if(result) binding=undefined;
-      } else if(keys===2) result=previous && data.at(-1)==='admin-create' ? -1 : 1;
+      } else if(keys===2 && data[1].includes('HDEL')) {cleanups++;result=1;}
+      else if(keys===2) result=previous && data.at(-1)==='admin-create' ? -1 : 1;
       else assert.fail('unknown operation');
       return Response.json({result:result??null});
     }
@@ -44,7 +46,12 @@ test('admin proof binds the session and mailbox and does not follow a changed re
       code=data.text.match(/\d{8}/)[0];
       return Response.json({id:'fake'});
     }
+    if(data.action==='admin-list') return Response.json({result:'listed',mailboxes:present?[mailOperator,target]:[mailOperator]});
     assert.equal(data.action,expectedAction); assert.equal(data.actor,mailOperator);
+    if(data.action==='admin-delete') {
+      assert.equal(data.confirmation,target);
+      assert.equal('password' in data,false);
+    }
     resets++;
     return bridge();
   };
@@ -94,6 +101,23 @@ test('admin proof binds the session and mailbox and does not follow a changed re
   challenge=await issueAdminCode(config,'session',target,'admin-create');
   assert.equal(await create(),'previous');
   assert.equal(resets,5);
+  expectedAction='admin-delete';
+  const remove=(confirm=target)=>deleteMailbox(config,'session',target,{challenge,code},confirm);
+  challenge=await issueAdminCode(config,'session',target,'admin-reset');
+  assert.equal(await remove(),'invalid');
+  challenge=await issueAdminCode(config,'session',target,'admin-delete');
+  assert.equal(await remove(mailOperator),'invalid');
+  assert.equal(await reset('session',target),'invalid');
+  bridge=()=>Response.json({result:'deleted'});
+  assert.equal(await remove(),'delete_unknown');
+  assert.equal(cleanups,0);
+  present=false;
+  challenge=await issueAdminCode(config,'session',target,'admin-delete');
+  bridge=()=>{throw new Error('lost reply')};
+  assert.equal(await remove(),'deleted');
+  assert.equal(await remove(),'invalid');
+  assert.equal(resets,7);
+  assert.equal(cleanups,1);
   address='changed@example.org';
   assert.equal(await operatorConfigured(config),false);
 });

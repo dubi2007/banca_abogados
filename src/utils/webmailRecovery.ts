@@ -434,6 +434,7 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
 
 type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string; clientIp?: string };
 type AdminRequest = {actor: string; clientIp?: string} & (
+  {action: 'admin-delete'; email: string; confirmation: string} |
   {action: 'admin-list'} | {action: 'admin-reset' | 'admin-create'; email: string; password: string}
 );
 async function signedBridge(signingKey: string, request: BridgeRequest | AdminRequest) {
@@ -534,7 +535,7 @@ export function newMailboxTarget(value: unknown) {
     !['cpanel','webmail','whm','abuse','hostmaster','webmaster','mailer-daemon'].includes(local) ? email : null;
 }
 
-type Operation = 'admin-create' | 'admin-reset';
+type Operation = 'admin-create' | 'admin-reset' | 'admin-delete';
 async function adminAddress(config: RecoveryConfig) {
   const key = accountKey(config, mailOperator);
   const address = await redisCommand<string | null>(config, ['HGET', key + ':profile', 'address']);
@@ -563,7 +564,8 @@ export async function adminMailboxes(config: RecoveryConfig, clientIp?: string) 
 
 export async function issueAdminCode(config: RecoveryConfig, session: string, target: string, operation: Operation = 'admin-reset') {
   const creating = operation === 'admin-create';
-  if (creating && newMailboxTarget(target) !== target) return 'protected';
+  const deleting = operation === 'admin-delete';
+  if ((creating || deleting) && newMailboxTarget(target) !== target) return 'protected';
   if (adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
@@ -586,19 +588,19 @@ export async function issueAdminCode(config: RecoveryConfig, session: string, ta
   if (result !== 1) return result === 0 ? 'throttled' : 'unconfigured';
   const sent = await requestJson<{id?: string}>('Resend', 'https://api.resend.com/emails',
     'Bearer ' + config.resendKey, JSON.stringify({
-      from: config.from, to: [address], subject: creating ? 'Confirmar creación de buzón' : 'Confirmar cambio administrativo de contraseña',
-      text: (creating ? 'Código para crear el buzón ' : 'Código para cambiar la contraseña de ') + target + ': ' + code +
+      from: config.from, to: [address], subject: deleting ? 'Confirmar eliminación permanente de buzón' :
+        creating ? 'Confirmar creación de buzón' : 'Confirmar cambio administrativo de contraseña',
+      text: (deleting ? 'Se eliminarán el buzón y todos sus mensajes. Código para borrar definitivamente ' :
+        creating ? 'Código para crear el buzón ' : 'Código para cambiar la contraseña de ') + target + ': ' + code +
         '. Vence en 5 minutos. Si no solicitó este cambio, no comparta el código y avise al administrador.',
     }), 8000, operation + '/' + challenge);
   if (!sent?.id) throw new Error('Delivery unavailable');
   return challenge;
 }
 
-export async function adminReset(config: RecoveryConfig, session: string, target: string,
-  proof: RecoveryProof, password: string, clientIp: string | undefined,
-  verifyAccess: (email: string, password: string) => Promise<void>, operation: Operation = 'admin-reset') {
-  const creating = operation === 'admin-create';
-  if (creating && newMailboxTarget(target) !== target) return 'protected';
+async function beginAdminOperation(config: RecoveryConfig, session: string, target: string,
+  proof: RecoveryProof, operation: Operation) {
+  if (operation !== 'admin-reset' && newMailboxTarget(target) !== target) return 'protected';
   if (!config.signingKey || adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
@@ -622,6 +624,53 @@ export async function adminReset(config: RecoveryConfig, session: string, target
     return 1`, 2, mailboxKey+':changing-password', mailboxKey+':profile', attempt, operation]);
   if (locked === -1) return 'previous';
   if (locked !== 1) return 'busy';
+  return {mailboxKey, attempt};
+}
+
+export async function deleteMailbox(config: RecoveryConfig, session: string, target: string,
+  proof: RecoveryProof, confirmation: string, clientIp?: string) {
+  if (confirmation !== target || !config.signingKey) return 'invalid';
+  const lock = await beginAdminOperation(config, session, target, proof, 'admin-delete');
+  if (typeof lock === 'string') return lock;
+  try {
+    const response = await signedBridge(config.signingKey, {
+      action:'admin-delete', actor:mailOperator, email:target, confirmation, clientIp,
+    });
+    if (response.status === 429) return 'throttled';
+    if (response.status >= 400 && response.status < 500) return 'denied';
+    if (response.ok) {
+      const {result} = await response.json();
+      if (result === 'denied' || result === 'rejected') return result as 'denied' | 'rejected';
+    }
+  } catch {
+    console.warn('Mailbox deletion acknowledgement missing');
+  }
+  // Never resend a delete. Only clear the prior recovery address after confirmed absence.
+  try {
+    if ((await adminMailboxes(config, clientIp)).includes(target)) return 'delete_unknown';
+  } catch {
+    return 'delete_unknown';
+  }
+  try {
+    const cleaned = await redisCommand<number>(config, ['EVAL', `
+      if redis.call('GET',KEYS[1]) ~= ARGV[1] or redis.call('HGET',KEYS[2],'version') ~= ARGV[1] then return 0 end
+      redis.call('HDEL',KEYS[2],'address')
+      redis.call('DEL',KEYS[1])
+      return 1`, 2, lock.mailboxKey+':changing-password', lock.mailboxKey+':profile', lock.attempt]);
+    if (cleaned === 1) return 'deleted';
+  } catch {
+    console.warn('Mailbox recovery cleanup unavailable');
+  }
+  return 'cleanup_pending';
+}
+
+export async function adminReset(config: RecoveryConfig, session: string, target: string,
+  proof: RecoveryProof, password: string, clientIp: string | undefined,
+  verifyAccess: (email: string, password: string) => Promise<void>, operation: Exclude<Operation,'admin-delete'> = 'admin-reset') {
+  if (!config.signingKey) return 'protected';
+  const creating = operation === 'admin-create';
+  const lock = await beginAdminOperation(config, session, target, proof, operation);
+  if (typeof lock === 'string') return lock;
   // Only reconcile an ambiguous write, after authorization and one-time proof consumption.
   // Never replay passwd_pop or test credentials after an explicit rejection.
   let reason = 'transport';

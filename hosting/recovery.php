@@ -85,7 +85,8 @@ if (!is_array($data) || !is_string($data['nonce'] ?? null)) finish(400, 'invalid
 $now = time();
 if (($data['aud'] ?? '') !== 'faynshteyn-recovery-v1' || !is_int($data['ts'] ?? null) ||
     abs($now - $data['ts']) > 60 || !preg_match('/^[a-f0-9]{48}$/D', $data['nonce'] ?? '')) finish(403, 'expired');
-if (!in_array($data['action'] ?? null, ['check', 'reset', 'admin-list', 'admin-reset', 'admin-create'], true)) finish(400, 'invalid');
+if (!in_array($data['action'] ?? null, ['check', 'reset', 'admin-list', 'admin-reset', 'admin-create', 'admin-delete'], true)) finish(400, 'invalid');
+$deleting = $data['action'] === 'admin-delete';
 $creating = $data['action'] === 'admin-create';
 $audit['action'] = $data['action'];
 $admin = str_starts_with($data['action'], 'admin-');
@@ -107,14 +108,18 @@ if (!$check) {
         !filter_var($email, FILTER_VALIDATE_EMAIL)) finish(400, 'invalid');
     $audit['email'] = $email;
     $account = explode('+', explode('@', $email, 2)[0], 2)[0];
-    if ($creating && (!preg_match('/^[a-z0-9][a-z0-9._-]{0,63}$/D', $account) ||
+    if (($creating || $deleting) && (!preg_match('/^[a-z0-9][a-z0-9._-]{0,63}$/D', $account) ||
         in_array($account, ['cpanel','webmail','whm','abuse','hostmaster','webmaster','mailer-daemon'], true)))
         finish(403, 'protected');
     if (in_array($account, PROTECTED_ACCOUNTS, true) ||
         ($admin && ($account === 'gaa' || str_contains($email, '+')))) finish(403, 'protected');
-    $password = $data['password'] ?? '';
-    if (!is_string($password) || strlen($password) < 12 || strlen($password) > 512 ||
-        strpbrk($password, "\r\n\0") !== false) finish(400, 'invalid');
+    if ($deleting) {
+        if (($data['confirmation'] ?? null) !== $email || isset($data['password'])) finish(400, 'invalid');
+    } else {
+        $password = $data['password'] ?? '';
+        if (!is_string($password) || strlen($password) < 12 || strlen($password) > 512 ||
+            strpbrk($password, "\r\n\0") !== false) finish(400, 'invalid');
+    }
 }
 // One private directory per nonce. mkdir is atomic even with concurrent requests.
 $nonce = $private . '/' . $data['nonce'];
@@ -135,7 +140,12 @@ try {
     finish(503, 'configuration');
 }
 if (!is_string($token) || !preg_match('/^[a-zA-Z0-9_-]{20,150}$/D', $token)) finish(503, 'configuration');
-$path = $check ? 'list_pops?skip_main=1' : ($creating ? 'add_pop' : 'passwd_pop');
+$path = match ($data['action']) {
+    'check', 'admin-list' => 'list_pops?skip_main=1',
+    'admin-create' => 'add_pop',
+    'admin-delete' => 'delete_pop',
+    'reset', 'admin-reset' => 'passwd_pop',
+};
 $c = curl_init('https://paul.ihost1001.com:2083/execute/Email/' . $path);
 curl_setopt_array($c, [
     CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
@@ -145,10 +155,16 @@ curl_setopt_array($c, [
 ]);
 if (!$check) {
     if (!recordEvent(0, 'attempt')) finish(503, 'audit');
-    $fields = $creating ? [
-        'email' => $account, 'domain' => 'faynshteynjuridico.com', 'password' => $password,
-        'quota' => 1024, 'send_welcome_email' => 0,
-    ] : ['email' => $email, 'password' => $password];
+    if ($deleting) {
+        $fields = ['email' => $account, 'domain' => 'faynshteynjuridico.com'];
+    } elseif ($creating) {
+        $fields = [
+            'email' => $account, 'domain' => 'faynshteynjuridico.com', 'password' => $password,
+            'quota' => 1024, 'send_welcome_email' => 0,
+        ];
+    } else {
+        $fields = ['email' => $email, 'password' => $password];
+    }
     curl_setopt($c, CURLOPT_POSTFIELDS, http_build_query($fields, '', '&', PHP_QUERY_RFC3986));
 }
 $res = curl_exec($c);
@@ -178,6 +194,7 @@ if (($result['status'] ?? null) === 1 && $data['action'] === 'admin-list') {
     ksort($addresses);
     finish(200, 'listed', ['mailboxes' => array_keys($addresses)]);
 }
+if (($result['status'] ?? null) === 1 && $deleting) finish(200, 'deleted');
 if (($result['status'] ?? null) === 1) finish(200, $check ? 'ready' : ($creating ? 'created' : 'changed'));
 if (($result['status'] ?? null) !== 0) finish(502, 'unknown');
 $errors = json_encode($result['errors'] ?? []);

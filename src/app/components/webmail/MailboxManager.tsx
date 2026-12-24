@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { KeyRound, Lock, MailPlus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { KeyRound, Lock, MailPlus, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 
-type Box = { email: string; enabled: boolean };
-type Reply = { mailboxes?: Box[]; challenge?: string; error?: string; ok?: boolean };
+type Box = { email: string; enabled: boolean; deletable: boolean };
+type Reply = { mailboxes?: Box[]; challenge?: string; error?: string; ok?: boolean; cleanupPending?: boolean };
 
 async function request(action: string, fields: Record<string,string> = {}): Promise<Reply> {
   try {
@@ -14,6 +14,7 @@ async function request(action: string, fields: Record<string,string> = {}): Prom
     });
     return await response.json();
   } catch {
+    if (action === 'delete') return {error:'delete_unknown'};
     return {error: action === 'reset' || action === 'create' ? 'unknown' : 'unavailable'};
   }
 }
@@ -22,6 +23,8 @@ export default function MailboxManager({en}: {en:boolean}) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [target, setTarget] = useState('');
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
   const [local, setLocal] = useState('');
   const domain = '@faynshteynjuridico.com';
   const address = creating ? local + domain : target;
@@ -30,6 +33,8 @@ export default function MailboxManager({en}: {en:boolean}) {
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
   const errors: Record<string,string> = {
+    delete_unknown: en ? 'Deletion could not be confirmed. Refresh the list before taking further action.' : 'No se pudo confirmar la eliminación. Actualice la lista antes de continuar.',
+    mismatch: en ? 'Type the full address exactly as shown.' : 'Escriba la dirección completa tal como aparece.',
     exists: en ? 'That address is already in use.' : 'Ya existe un buzón con esa dirección.',
     protected: en ? 'This name is reserved or invalid.' : 'El nombre está reservado o no es válido.',
     previous: en ? 'A previous recovery profile needs review.' : 'Esta dirección conserva un correo de recuperación anterior. Requiere revisión antes de reutilizarla.',
@@ -47,8 +52,30 @@ export default function MailboxManager({en}: {en:boolean}) {
   };
   const fail = (r:Reply) => setMessage(errors[r.error || ''] || errors.unavailable);
   function clear() {
+    setDeleting(false); setConfirmation('');
     setCreating(false); setLocal('');
     setMessage(''); setSuccess(false); setChallenge(''); setTarget('');
+  }
+  async function remove(code?: string) {
+    if (!target || busy || confirmation !== target) return;
+    setBusy(true); setMessage('');
+    const r = await request(code ? 'delete' : 'delete-code',
+      code ? {email:target, confirmation, challenge, code} : {email:target, confirmation});
+    if (r.challenge) setChallenge(r.challenge);
+    else if (r.ok) {
+      setBoxes(prev => prev.filter(box => box.email !== target));
+      clear();
+      setSuccess(!r.cleanupPending);
+      setMessage((en ? 'Mailbox deleted · ' : 'Buzón eliminado · ') + target +
+        (r.cleanupPending ? (en ? '. Review recovery settings before reuse.' : '. Revise el perfil de recuperación antes de reutilizar la dirección.') : ''));
+    } else {
+      if (r.error === 'delete_unknown') {
+        clear();
+        setBoxes([]);
+      } else if (r.error !== 'invalid') setChallenge('');
+      fail(r);
+    }
+    setBusy(false);
   }
   async function load() {
     clear(); setBusy(true); setBoxes([]);
@@ -87,12 +114,47 @@ export default function MailboxManager({en}: {en:boolean}) {
       {!target && !creating ? <ul className="mt-4 divide-y divide-line">
         {boxes.map(box => <li key={box.email} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
           <span className="break-all">{box.email}</span>
-          {box.enabled ? <button disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 font-medium text-gold-dark hover:border-gold-dark"
+          {box.enabled ? <div className="flex flex-wrap items-center gap-2"><button disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 font-medium text-gold-dark hover:border-gold-dark"
             onClick={() => { clear(); setTarget(box.email); }}>
             <KeyRound size={15}/>{en ? 'Reset password' : 'Restablecer contraseña'}
-          </button> : <span className="inline-flex items-center gap-2 text-ink-muted"><Lock size={14}/>{en ? 'Protected' : 'Protegido'}</span>}
+          </button>
+          {box.deletable && <button type="button" disabled={busy}
+            aria-label={(en ? 'Delete ' : 'Eliminar ') + box.email}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-red-800 hover:bg-red-50"
+            onClick={() => { clear(); setTarget(box.email); setDeleting(true); }}>
+            <Trash2 size={16} aria-hidden/>{en ? 'Delete' : 'Eliminar'}
+          </button>}
+          </div> : <span className="inline-flex items-center gap-2 text-ink-muted"><Lock size={14}/>{en ? 'Protected' : 'Protegido'}</span>}
         </li>)}
-      </ul> : <div className="mt-5">
+      </ul> : deleting ? <div className="mt-5 grid gap-5 border-t border-line pt-5 text-sm">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
+          <h3 className="flex items-center gap-2 font-semibold"><TriangleAlert size={18} aria-hidden/>
+            {en ? 'Permanently delete mailbox' : 'Eliminar buzón definitivamente'}</h3>
+          <p className="my-2 break-all font-semibold">{target}</p>
+          <p>{en ? 'All messages, folders and mailbox data will be lost. Save a backup first. This action cannot be undone.' :
+            'Se perderán todos los mensajes, carpetas y datos del buzón. Guarde una copia antes de continuar. Esta acción no se puede deshacer.'}</p>
+        </div>
+        <label>{en ? 'Type the complete address to confirm' : 'Escriba la dirección completa para confirmar'}
+          <input className={field} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false}
+            value={confirmation} readOnly={!!challenge || busy} onChange={e=>setConfirmation(e.target.value)}/>
+        </label>
+        {challenge ? <form className="grid gap-4" onSubmit={e=>{
+          e.preventDefault();
+          void remove(String(new FormData(e.currentTarget).get('code')));
+        }}>
+          <label>{en ? 'Deletion code · valid for 5 minutes' : 'Código de eliminación · válido por 5 minutos'}
+            <input className={field} name="code" autoComplete="one-time-code" required inputMode="numeric" pattern="[0-9]{8}" maxLength={8}/>
+          </label>
+          <button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-800 p-3 font-medium text-white hover:bg-red-900 disabled:opacity-50">
+            <Trash2 size={16} aria-hidden/>{busy ? (en ? 'Checking…' : 'Verificando…') : (en ? 'Permanently delete' : 'Eliminar definitivamente')}
+          </button>
+        </form> : <button type="button" className="button-primary disabled:opacity-50" disabled={busy || confirmation !== target}
+          onClick={()=>void remove()}>{en ? 'Send deletion code' : 'Enviar código de eliminación'}</button>}
+        <div className="flex flex-wrap justify-between gap-3">
+          <button className="text-link" disabled={busy} onClick={clear}>{en ? 'Cancel' : 'Cancelar'}</button>
+          {challenge && <button className="text-link" disabled={busy} onClick={()=>void remove()}>{en ? 'Request new code' : 'Solicitar otro código'}</button>}
+        </div>
+      </div> : <div className="mt-5">
         {creating && !challenge ? <form className="grid gap-5 border-t border-line pt-5"
           onSubmit={e => { e.preventDefault(); void send(); }}>
           <div>
@@ -129,7 +191,7 @@ export default function MailboxManager({en}: {en:boolean}) {
           setBusy(true); setMessage('');
           const r = await request(creating ? 'create' : 'reset',{email:address, challenge, password, code:String(fields.get('code'))});
           if (r.ok) {
-            if (creating) setBoxes(prev => [{email:address, enabled:true}, ...prev]);
+            if (creating) setBoxes(prev => [{email:address, enabled:true, deletable:true}, ...prev]);
             clear(); setSuccess(true);
             setMessage(creating ? (en ? 'Mailbox created · ' : 'Correo creado correctamente · ') + address :
               (en ? 'Password successfully changed for ' : 'Contraseña cambiada correctamente para ') + target);
