@@ -4,7 +4,7 @@ import { decryptWebmailSession, resolveDefaultMailHosts, verifyImapLogin, WEBMAI
 import { readBoundedJson, isSameSiteJson } from '../../../../utils/webmailInput';
 import {
   adminMailboxes, adminReset, adminTarget, deleteMailbox, getWebmailRecoveryConfig, issueAdminCode,
-  mailOperator, newMailboxTarget, recoveryProof, WebmailRecoveryProviderError,
+  mailOperator, newMailboxTarget, recoveryProof, WebmailRecoveryProviderError, dashboardView, changeSetting,
 } from '../../../../utils/webmailRecovery';
 
 export const maxDuration = 60;
@@ -30,14 +30,23 @@ export async function POST(request: Request) {
   const deleting = action === 'delete' || action === 'delete-code';
   const operation = creating ? 'admin-create' : 'admin-reset';
   const target = creating || deleting ? newMailboxTarget(data.email) : adminTarget(data.email);
-  if (!creating && !deleting && action !== 'list' && action !== 'code' && action !== 'reset') return reply({error:'invalid'},400);
+  const setting = action === 'setting-code' || action === 'setting';
+  if (!creating && !deleting && !setting && action !== 'view' && action !== 'list' && action !== 'code' && action !== 'reset') return reply({error:'invalid'},400);
   function audit(result: string) {
     console.info('Mailbox administration', {actor:mailOperator, action, target, clientIp, result});
   }
   try {
     // An existing cookie alone must not survive a password change or suspension.
     await verifyImapLogin(session);
+    if (action === 'view' && typeof data.tool === 'string') {
+      return reply({rows:await dashboardView(config,data.tool,clientIp)});
+    }
     const mailboxes = await adminMailboxes(config, clientIp);
+    if (setting) {
+      const result = await changeSetting(config,token,data,mailboxes,clientIp);
+      audit(result.error || (result.challenge ? 'sent' : 'processed'));
+      return reply(result, result.error ? 400 : 200);
+    }
     if (action === 'list') return reply({mailboxes:mailboxes.map(email => ({
       email, enabled: !!adminTarget(email), deletable: !!newMailboxTarget(email),
     }))});

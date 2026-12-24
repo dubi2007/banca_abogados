@@ -434,6 +434,7 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
 
 type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string; clientIp?: string };
 type AdminRequest = {actor: string; clientIp?: string} & (
+  {action: 'admin-view' | 'admin-setting'; tool: string; email?: string; value?: string} |
   {action: 'admin-delete'; email: string; confirmation: string} |
   {action: 'admin-list'} | {action: 'admin-reset' | 'admin-create'; email: string; password: string}
 );
@@ -446,7 +447,7 @@ async function signedBridge(signingKey: string, request: BridgeRequest | AdminRe
   const signature = sign('sha256', Buffer.from(body), key).toString('base64');
   const response = await fetch('https://api.faynshteynjuridico.com/recovery.php', {
     method: 'POST', body, redirect: 'error', cache: 'no-store',
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(request.action === 'admin-setting' ? 24000 : 12000),
     headers: { 'Content-Type': 'application/json', 'X-Recovery-Signature': signature },
   });
   return response;
@@ -535,7 +536,7 @@ export function newMailboxTarget(value: unknown) {
     !['cpanel','webmail','whm','abuse','hostmaster','webmaster','mailer-daemon'].includes(local) ? email : null;
 }
 
-type Operation = 'admin-create' | 'admin-reset' | 'admin-delete';
+type Operation = 'admin-create' | 'admin-reset' | 'admin-delete' | 'admin-setting';
 async function adminAddress(config: RecoveryConfig) {
   const key = accountKey(config, mailOperator);
   const address = await redisCommand<string | null>(config, ['HGET', key + ':profile', 'address']);
@@ -562,17 +563,17 @@ export async function adminMailboxes(config: RecoveryConfig, clientIp?: string) 
     typeof email === 'string' && recoveryMailbox(email) === email);
 }
 
-export async function issueAdminCode(config: RecoveryConfig, session: string, target: string, operation: Operation = 'admin-reset') {
+export async function issueAdminCode(config: RecoveryConfig, session: string, target: string, operation: Operation = 'admin-reset', context = '') {
   const creating = operation === 'admin-create';
   const deleting = operation === 'admin-delete';
   if ((creating || deleting) && newMailboxTarget(target) !== target) return 'protected';
-  if (adminTarget(target) !== target) return 'protected';
+  if (operation === 'admin-setting' ? !context : adminTarget(target) !== target) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
   const { key, address, fingerprint } = profile;
   const challenge = createRecoveryChallenge();
   const code = String(randomInt(100_000_000)).padStart(8, '0');
-  const binding = digest(config, operation, session, target, challenge, code);
+  const binding = digest(config, operation, session, target, challenge, code, context);
   const result = await redisCommand<number>(config, ['EVAL', `
     if redis.call('GET',KEYS[1]) ~= ARGV[1] then return -1 end
     if redis.call('EXISTS',KEYS[2]) == 1 then return 0 end
@@ -588,9 +589,10 @@ export async function issueAdminCode(config: RecoveryConfig, session: string, ta
   if (result !== 1) return result === 0 ? 'throttled' : 'unconfigured';
   const sent = await requestJson<{id?: string}>('Resend', 'https://api.resend.com/emails',
     'Bearer ' + config.resendKey, JSON.stringify({
-      from: config.from, to: [address], subject: deleting ? 'Confirmar eliminación permanente de buzón' :
+      from: config.from, to: [address], subject: context ? 'Confirmar administración de correo' : deleting ? 'Confirmar eliminación permanente de buzón' :
         creating ? 'Confirmar creación de buzón' : 'Confirmar cambio administrativo de contraseña',
-      text: (deleting ? 'Se eliminarán el buzón y todos sus mensajes. Código para borrar definitivamente ' :
+      text: context ? 'Operación solicitada por gaa: ' + context + '\nCódigo: ' + code + '. Vence en 5 minutos. Si no reconoce la operación, no lo comparta.' :
+        (deleting ? 'Se eliminarán el buzón y todos sus mensajes. Código para borrar definitivamente ' :
         creating ? 'Código para crear el buzón ' : 'Código para cambiar la contraseña de ') + target + ': ' + code +
         '. Vence en 5 minutos. Si no solicitó este cambio, no comparta el código y avise al administrador.',
     }), 8000, operation + '/' + challenge);
@@ -599,9 +601,9 @@ export async function issueAdminCode(config: RecoveryConfig, session: string, ta
 }
 
 async function beginAdminOperation(config: RecoveryConfig, session: string, target: string,
-  proof: RecoveryProof, operation: Operation) {
-  if (operation !== 'admin-reset' && newMailboxTarget(target) !== target) return 'protected';
-  if (!config.signingKey || adminTarget(target) !== target) return 'protected';
+  proof: RecoveryProof, operation: Operation, context = '') {
+  if (operation !== 'admin-reset' && operation !== 'admin-setting' && newMailboxTarget(target) !== target) return 'protected';
+  if (!config.signingKey || (operation === 'admin-setting' ? !context : adminTarget(target) !== target)) return 'protected';
   const profile = await adminAddress(config);
   if (!profile) return 'unconfigured';
   const {key, fingerprint} = profile;
@@ -613,8 +615,13 @@ async function beginAdminOperation(config: RecoveryConfig, session: string, targ
     end
     redis.call('DEL',KEYS[2])
     return 1`, 2, key+':admin-pin', key+':admin-code', fingerprint, proof.challenge,
-    digest(config, operation, session, target, proof.challenge, proof.code)]);
+    digest(config, operation, session, target, proof.challenge, proof.code, context)]);
   if (accepted !== 1) return 'invalid';
+  if (operation === 'admin-setting') return 'verified';
+  return lockMailbox(config, target, operation);
+}
+
+async function lockMailbox(config: RecoveryConfig, target: string, operation: Operation) {
   const mailboxKey = accountKey(config, target);
   const attempt = createRecoveryChallenge();
   const locked = await redisCommand<number>(config, ['EVAL', `
@@ -666,7 +673,7 @@ export async function deleteMailbox(config: RecoveryConfig, session: string, tar
 
 export async function adminReset(config: RecoveryConfig, session: string, target: string,
   proof: RecoveryProof, password: string, clientIp: string | undefined,
-  verifyAccess: (email: string, password: string) => Promise<void>, operation: Exclude<Operation,'admin-delete'> = 'admin-reset') {
+  verifyAccess: (email: string, password: string) => Promise<void>, operation: 'admin-create' | 'admin-reset' = 'admin-reset') {
   if (!config.signingKey) return 'protected';
   const creating = operation === 'admin-create';
   const lock = await beginAdminOperation(config, session, target, proof, operation);
@@ -697,4 +704,87 @@ export async function adminReset(config: RecoveryConfig, session: string, target
   } catch {
     return 'unknown';
   }
+}
+
+export async function dashboardView(config:RecoveryConfig, tool:string, clientIp?:string) {
+  if (!config.signingKey || !['usage','history','delivery','routes','spam'].includes(tool)) throw new Error('Invalid view');
+  const r=await signedBridge(config.signingKey,{action:'admin-view',actor:mailOperator,tool,clientIp});
+  if (!r.ok) throw new WebmailRecoveryProviderError('cPanel','view failed',r.status);
+  const data=await r.json();
+  if (data.result!=='view' || !Array.isArray(data.rows)) throw new Error('View unavailable');
+  return data.rows as Record<string,unknown>[];
+}
+
+const settings = new Map([
+  ['suspend','Suspender acceso'],['resume','Reactivar acceso'],['quota','Cuota en MB'],
+  ['forward','Añadir reenvío'],['unforward','Quitar reenvío'],['group','Crear lista interna'],
+  ['away','Activar respuesta automática'],['back','Desactivar respuesta automática'],
+  ['spam','Cambiar umbral de spam del dominio'],['import','Crear buzones desde Excel'],
+]);
+
+export function settingPlan(input:Record<string,unknown>, boxes:string[]) {
+  const {tool,email,value}=input;
+  if (typeof tool!=='string'|| !settings.has(tool) || typeof email!=='string' ||
+      typeof value!=='string' || Buffer.byteLength(value)>1500 || /[\0\r]/.test(value)) return null;
+  const global=tool==='spam'||tool==='import';
+  if (global ? email!==corporateDomain : newMailboxTarget(email)!==email) return null;
+  if (tool==='group' ? boxes.includes(email) : !global && tool!=='unforward' && !boxes.includes(email)) return null;
+  const list=value.split(',');
+  if (new Set(list).size!==list.length) return null;
+  switch (tool) {
+    case 'spam': if (!/^(?:[3-9]|10)$/.test(value)) return null; break;
+    case 'quota': if (!/^\d{1,6}$/.test(value)|| +value<1 || +value>102400) return null; break;
+    case 'away': {
+      const match=/^(\d{10})\|(\d{10})\|([\s\S]+)$/.exec(value);
+      if (!match || +match[2]<=+match[1] || +match[2]*1000<=Date.now() ||
+          !match[3].trim() || Buffer.byteLength(match[3])>1200) return null;
+      break;
+    }
+    case 'import':
+      if (list.length>5 || list.some(m=>newMailboxTarget(m)!==m || boxes.includes(m))) return null;
+      break;
+    case 'forward': case 'group': case 'unforward':
+      if ((tool==='group'? list.length<2 || list.length>20 : list.length!==1) ||
+          list.some(m=>m===email || recoveryMailbox(m)!==m || (tool!=='unforward' && !boxes.includes(m)))) return null;
+      break;
+    default: if (value!=='') return null;
+  }
+  return {tool,email,value,list,context:JSON.stringify([settings.get(tool),email,value])};
+}
+
+export async function changeSetting(config:RecoveryConfig,session:string,input:Record<string,unknown>,boxes:string[],clientIp?:string) {
+  const plan=settingPlan(input,boxes);
+  if (!plan || !config.signingKey) return {error:'bad_setting'};
+  const {tool,email,value,list,context}=plan;
+  if (input.action==='setting-code') {
+    const result=await issueAdminCode(config,session,email,'admin-setting',context);
+    return challengeIdPattern.test(result)?{challenge:result}:{error:result};
+  }
+  const proof=recoveryProof(input.challenge,input.code);
+  if (!proof || input.action!=='setting') return {error:'invalid'};
+  const passwords=input.passwords;
+  if (tool==='import' && (!Array.isArray(passwords) || passwords.length!==list.length ||
+      passwords.some(p=>typeof p!=='string'||p.length<12||p.length>128||/[\r\n\0]/.test(p)) ||
+      new Set(passwords).size!==list.length)) return {error:'passwords'};
+  const accepted=await beginAdminOperation(config,session,email,proof,'admin-setting',context);
+  if (accepted!=='verified') return {error:typeof accepted==='string'?accepted:'invalid'};
+  const signingKey=config.signingKey;
+  if (tool==='import' && Array.isArray(passwords)) {
+    const rows=await Promise.all(list.map(async (target,i)=>{
+      try {
+        const lock=await lockMailbox(config,target,'admin-create');
+        if (typeof lock==='string') return {email:target,result:lock};
+        const res=await signedBridge(signingKey,{action:'admin-create',actor:mailOperator,email:target,password:passwords[i],clientIp});
+        const status=res.ok?(await res.json()).result:res.status===429?'throttled':'unknown';
+        return {email:target,result:status};
+      } catch {return {email:target,result:'unknown'};}
+    }));
+    return {ok:true,rows};
+  }
+  try {
+    const res=await signedBridge(signingKey,{action:'admin-setting',actor:mailOperator,tool,email,value,clientIp});
+    if (res.status===429) return {error:'throttled'};
+    const status=(await res.json()).result;
+    return status==='applied'?{ok:true}:{error:String(status??'unknown')};
+  } catch {return {error:'unknown'};}
 }

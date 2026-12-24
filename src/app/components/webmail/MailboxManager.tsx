@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { KeyRound, Lock, MailPlus, RefreshCw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
+import MailDashboard from './MailDashboard';
+import { ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 
-type Box = { email: string; enabled: boolean; deletable: boolean };
+export type Box = { email: string; enabled: boolean; deletable: boolean };
 type Reply = { mailboxes?: Box[]; challenge?: string; error?: string; ok?: boolean; cleanupPending?: boolean };
 
 async function request(action: string, fields: Record<string,string> = {}): Promise<Reply> {
@@ -78,9 +79,9 @@ export default function MailboxManager({en}: {en:boolean}) {
     setBusy(false);
   }
   async function load() {
-    clear(); setBusy(true); setBoxes([]);
+    clear(); setBusy(true);
     const r = await request('list');
-    if (r.mailboxes) setBoxes(r.mailboxes); else fail(r);
+    if (r.mailboxes) setBoxes(r.mailboxes); else {setBoxes([]); fail(r);}
     setBusy(false);
   }
   useEffect(() => { void load(); }, []);
@@ -91,6 +92,9 @@ export default function MailboxManager({en}: {en:boolean}) {
     if (r.challenge) setChallenge(r.challenge); else fail(r);
     setBusy(false);
   }
+  if (!target && !creating) return <MailDashboard en={en} boxes={boxes} busy={busy} message={message} success={success}
+    reload={load} create={()=>{clear();setCreating(true);}}
+    select={(email,remove)=>{clear();setTarget(email);setDeleting(remove);}}/>;
   const field = 'w-full rounded-lg border border-line bg-paper px-3 py-2 mt-1';
   return (
     <div className="mt-6 rounded-2xl border border-line bg-paper p-5 text-ink sm:p-7">
@@ -98,35 +102,9 @@ export default function MailboxManager({en}: {en:boolean}) {
         <h2 className="mr-auto font-serif text-2xl">{creating ? (en ? 'New mailbox' : 'Nuevo correo') : (en ? 'Mailboxes' : 'Buzones')}
           {!creating && boxes.length > 0 && <span className="ml-2 font-sans text-sm text-ink-muted">({boxes.length})</span>}
         </h2>
-        {!target && !creating && <>
-        <button type="button" disabled={busy} onClick={load} className="inline-flex items-center gap-2 text-sm text-gold-dark">
-          <RefreshCw size={15} className={busy ? 'animate-spin' : ''} />
-          {busy ? (en ? 'Processing…' : 'Procesando…') : (en ? 'Refresh' : 'Actualizar')}
-        </button>
-        <button type="button" className="button-primary disabled:opacity-50" disabled={busy || !boxes.length}
-          onClick={() => {clear(); setCreating(true);}}>
-          <MailPlus size={17} aria-hidden />{en ? 'Create mailbox' : 'Crear correo'}
-        </button>
-        </>}
         {creating && <span className="rounded-full bg-parchment px-3 py-1 text-xs font-medium text-gold-dark">1 GB</span>}
       </div>
-      {success && <p role="status" className="mt-4 break-words rounded-lg bg-green-50 p-3 text-sm font-medium text-green-900">{message}</p>}
-      {!target && !creating ? <ul className="mt-4 divide-y divide-line">
-        {boxes.map(box => <li key={box.email} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-          <span className="break-all">{box.email}</span>
-          {box.enabled ? <div className="flex flex-wrap items-center gap-2"><button disabled={busy} className="inline-flex items-center gap-2 rounded-md border border-line px-3 py-2 font-medium text-gold-dark hover:border-gold-dark"
-            onClick={() => { clear(); setTarget(box.email); }}>
-            <KeyRound size={15}/>{en ? 'Reset password' : 'Restablecer contraseña'}
-          </button>
-          {box.deletable && <button type="button" disabled={busy}
-            aria-label={(en ? 'Delete ' : 'Eliminar ') + box.email}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-red-800 hover:bg-red-50"
-            onClick={() => { clear(); setTarget(box.email); setDeleting(true); }}>
-            <Trash2 size={16} aria-hidden/>{en ? 'Delete' : 'Eliminar'}
-          </button>}
-          </div> : <span className="inline-flex items-center gap-2 text-ink-muted"><Lock size={14}/>{en ? 'Protected' : 'Protegido'}</span>}
-        </li>)}
-      </ul> : deleting ? <div className="mt-5 grid gap-5 border-t border-line pt-5 text-sm">
+      {deleting ? <div className="mt-5 grid gap-5 border-t border-line pt-5 text-sm">
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
           <h3 className="flex items-center gap-2 font-semibold"><TriangleAlert size={18} aria-hidden/>
             {en ? 'Permanently delete mailbox' : 'Eliminar buzón definitivamente'}</h3>

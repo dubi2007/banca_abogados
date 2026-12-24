@@ -21,6 +21,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/playfair-display": "^5.3.0",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.74.0",
     "next": "^15.5.0",
     "react": "^19.1.0",
