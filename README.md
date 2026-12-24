@@ -91,7 +91,7 @@ En PowerShell, usa `if (!(Test-Path .env.local)) { Copy-Item .env.example .env.l
 | Lectura de correo | `WEBMAIL_IMAP_HOST`, `WEBMAIL_IMAP_PORT` |
 | Envío de correo | `WEBMAIL_SMTP_HOST`, `WEBMAIL_SMTP_PORT` |
 | Nombre del certificado cuando difiere del host de conexión | `WEBMAIL_IMAP_TLS_SERVERNAME`, `WEBMAIL_SMTP_TLS_SERVERNAME` |
-| Recuperación mediante cPanel | `WEBMAIL_RECOVERY_SECRET`, `WEBMAIL_CPANEL_USERNAME`, `WEBMAIL_CPANEL_API_TOKEN`, `WEBMAIL_CPANEL_ORIGIN` |
+| Recuperación mediante PHP 8.3 | `WEBMAIL_RECOVERY_SECRET`, `WEBMAIL_BRIDGE_SIGNING_KEY` |
 | Almacenamiento de recuperación en Upstash | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
 | Envío de códigos mediante Resend | `RESEND_API_KEY`, `WEBMAIL_RECOVERY_FROM` |
 

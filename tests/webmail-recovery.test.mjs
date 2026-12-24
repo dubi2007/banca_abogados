@@ -1,5 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { generateKeyPairSync, verify } from 'node:crypto';
+import { resetRecoveryMailboxPassword, verifyRecoveryBridge } from '../src/utils/webmailRecovery.ts';
+
+const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const signingKey = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+
+test('PHP signs exact JSON with a fresh nonce and never forwards the cPanel token', async t => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.faynshteynjuridico.com/recovery.php');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.headers.Authorization, undefined);
+    const sig = Buffer.from(options.headers['X-Recovery-Signature'], 'base64');
+    assert.ok(verify('sha256', Buffer.from(options.body), publicKey, sig));
+    const body = JSON.parse(options.body);
+    assert.equal(body.aud, 'faynshteyn-recovery-v1');
+    assert.ok(Math.abs(Date.now()/1000 - body.ts) < 5);
+    assert.match(body.nonce, /^[a-f0-9]{48}$/);
+    requests.push(body);
+    return Response.json({result: body.action === 'check' ? 'ready' : 'changed'});
+  });
+  assert.ok(await verifyRecoveryBridge(signingKey));
+  const pw = 'prueba+á&% de prueba';
+  assert.equal(await resetRecoveryMailboxPassword({ signingKey }, creds.email, pw), 'changed');
+  assert.equal(requests[0].password, undefined);
+  assert.equal(requests[1].email, creds.email);
+  assert.equal(requests[1].password, pw);
+  assert.notEqual(requests[0].nonce, requests[1].nonce);
+});
+
+test('PHP rejects outside addresses and does not retry ambiguous writes or fall back', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => new Response('', {status: 502}));
+  await assert.rejects(resetRecoveryMailboxPassword({ signingKey }, 'other@example.org', 'fixture'));
+  assert.equal(mock.mock.callCount(), 0);
+  await assert.rejects(resetRecoveryMailboxPassword({ signingKey }, creds.email, 'fixture'), /502/);
+  assert.equal(mock.mock.callCount(), 1);
+});
 const creds = { email: 'fixture@faynshteynjuridico.com' };
 test('cPanel diagnostics log only fixed hints and preserve the denial status', async (t) => {
   const { checkCPanelEmailAccess, resetRecoveryMailboxPassword } = await import('../src/utils/webmailRecovery.ts');

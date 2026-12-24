@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt } from 'node:crypto';
+import { createHmac, createPrivateKey, randomBytes, randomInt, sign } from 'node:crypto';
 
 const corporateDomain = 'faynshteynjuridico.com';
 const codeMinutes = 10;
@@ -29,6 +29,7 @@ export function logWebmailRecoveryError(message: string, error: unknown) {
 export function getWebmailRecoveryConfig() {
   const {
     WEBMAIL_RECOVERY_SECRET: secret,
+    WEBMAIL_BRIDGE_SIGNING_KEY: signingKey,
     WEBMAIL_CPANEL_USERNAME,
     WEBMAIL_CPANEL_API_TOKEN,
     WEBMAIL_CPANEL_ORIGIN = 'https://cpanel.faynshteynjuridico.com:2083',
@@ -42,12 +43,13 @@ export function getWebmailRecoveryConfig() {
   const cPanelToken = WEBMAIL_CPANEL_API_TOKEN?.trim();
   const cPanel = httpsOrigin(WEBMAIL_CPANEL_ORIGIN);
   const redis = httpsOrigin(UPSTASH_REDIS_REST_URL);
-  if (!secret || Buffer.byteLength(secret) < 32 || !cPanelUsername || !cPanelToken ||
-      !cPanel || !redis || !redisToken || !resendKey || !from) {
+  if (!secret || Buffer.byteLength(secret) < 32 ||
+      (!signingKey && (!cPanelUsername || !cPanelToken || !cPanel)) ||
+      !redis || !redisToken || !resendKey || !from) {
     return null;
   }
 
-  return { secret, cPanel, cPanelAuth: `cpanel ${cPanelUsername}:${cPanelToken}`, redis, redisToken, resendKey, from };
+  return { secret, signingKey, cPanel: cPanel ?? '', cPanelAuth: signingKey ? '' : `cpanel ${cPanelUsername}:${cPanelToken}`, redis, redisToken, resendKey, from };
 }
 
 type RecoveryConfig = NonNullable<ReturnType<typeof getWebmailRecoveryConfig>>;
@@ -413,8 +415,39 @@ function cPanelRejection(response: CPanelResponse): 'policy' | 'denied' | 'rejec
   return 'rejected';
 }
 
+type BridgeRequest = { action: 'check' } | { action: 'reset'; email: string; password: string };
+async function requestBridge(signingKey: string, request: BridgeRequest):
+Promise<'ready' | 'changed' | 'denied' | 'policy' | 'rejected'> {
+  const body = JSON.stringify({
+    aud: 'faynshteyn-recovery-v1', ts: Math.floor(Date.now() / 1000),
+    nonce: randomBytes(24).toString('hex'), ...request,
+  });
+  const key = createPrivateKey({ key: Buffer.from(signingKey, 'base64'), format: 'der', type: 'pkcs8' });
+  const signature = sign('sha256', Buffer.from(body), key).toString('base64');
+  const response = await fetch('https://api.faynshteynjuridico.com/recovery.php', {
+    method: 'POST', body, redirect: 'error', cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
+    headers: { 'Content-Type': 'application/json', 'X-Recovery-Signature': signature },
+  });
+  if (!response.ok) throw new WebmailRecoveryProviderError('cPanel', 'PHP bridge failed', response.status);
+  const result: unknown = (await response.json())?.result;
+  if (request.action === 'check' && result === 'ready') return 'ready' as const;
+  if (request.action === 'reset' &&
+      (result === 'changed' || result === 'denied' || result === 'policy' || result === 'rejected')) return result;
+  throw new WebmailRecoveryProviderError('cPanel', 'unexpected PHP bridge result');
+}
+
+export async function verifyRecoveryBridge(signingKey: string) {
+  return await requestBridge(signingKey, { action: 'check' }) === 'ready';
+}
+
 export async function checkCPanelEmailAccess(config: RecoveryConfig) {
   try {
+    if (config.signingKey) {
+      await verifyRecoveryBridge(config.signingKey);
+      console.info('Webmail recovery PHP read-only check succeeded');
+      return;
+    }
     const { host } = new URL(config.cPanel);
     console.info('Webmail recovery cPanel read-only target', host);
     const response = await requestJson<CPanelResponse>(
@@ -436,6 +469,11 @@ export async function resetRecoveryMailboxPassword(
   password: string,
 ): Promise<'changed' | 'policy' | 'rejected' | 'denied'> {
   if (recoveryMailbox(mailbox) !== mailbox) throw new Error('Unmanaged mailbox');
+  if (config.signingKey) {
+    const result = await requestBridge(config.signingKey, { action: 'reset', email: mailbox, password });
+    if (result === 'ready') throw new WebmailRecoveryProviderError('cPanel', 'unexpected check response');
+    return result;
+  }
   // UAPI accepts multipart POST. Keep the password out of the URL and use the full mailbox address.
   const form = new FormData();
   form.set('email', mailbox);

@@ -1,5 +1,5 @@
 {
   "framework": "nextjs",
-  "buildCommand": "next build",
+  "buildCommand": "node --experimental-strip-types hosting/check.mjs && next build",
   "installCommand": "npm install"
 }
