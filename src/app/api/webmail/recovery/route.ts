@@ -124,11 +124,14 @@ export async function POST(request: Request) {
         return json({ error: 'password_service_rejected' }, 502);
       }
 
+      // Allow a pending cPanel write to settle without submitting it a second time.
+      if (result === 'unknown') await new Promise(resolve => setTimeout(resolve, 1500));
       const canSignIn = await verifyMailboxPassword(mailbox, body.password).catch((error) => {
         logWebmailRecoveryError('Webmail recovery changed password verification failed', error);
         return false;
       });
       if (!canSignIn) {
+        console.warn('Webmail password reset not confirmed by IMAP');
         // Do not reopen a proof after an uncertain write. Ask the user to try signing in.
         return json({ error: 'password_change_unconfirmed' }, 502);
       }
@@ -136,6 +139,7 @@ export async function POST(request: Request) {
         logWebmailRecoveryError('Webmail recovery challenge cleanup failed', error),
       );
       if (sessionMailbox === mailbox) cookieStore.delete(WEBMAIL_COOKIE);
+      console.info('Webmail password reset confirmed by IMAP');
       return json({ ok: true });
     }
 

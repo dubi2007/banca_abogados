@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyRound, Loader2, Mail } from 'lucide-react';
+import { CircleCheck, CircleHelp, KeyRound, Loader2, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Language } from '../../../utils/i18n';
@@ -31,6 +31,47 @@ function errorMessage(error: string, lang: Language) {
   return (errorMessages[error] ?? errorMessages.service)[lang === 'en' ? 1 : 0];
 }
 
+function PasswordResult({ lang, confirmed }: { lang: Language; confirmed: boolean }) {
+  const english = lang === 'en';
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [closed, setClosed] = useState(false);
+  const Icon = confirmed ? CircleCheck : CircleHelp;
+  useEffect(() => {
+    const modal = dialog.current;
+    if (modal && !modal.open) modal.showModal();
+  }, []);
+  const content = (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <Icon size={48} aria-hidden="true" className={confirmed ? 'text-emerald-700' : 'text-gold-dark'} />
+      <h3 id="password-result" className="text-2xl leading-tight">
+        {confirmed
+          ? (english ? 'Password changed successfully' : 'Contraseña cambiada correctamente')
+          : (english ? 'Change not yet confirmed' : 'No pudimos confirmar el cambio')}
+      </h3>
+      <p id="password-instructions" className="text-base leading-relaxed">
+        {confirmed
+          ? (english ? 'Sign in with your new password.' : 'Ya puede iniciar sesión con su nueva contraseña.')
+          : (english ? 'Try signing in with your new password before requesting another code.'
+            : 'Intente iniciar sesión con la nueva contraseña antes de solicitar otro código.')}
+      </p>
+      <Link href={`/${lang}/webmail`} className="button-primary w-full">
+        {english ? 'Sign in' : 'Iniciar sesión'}
+      </Link>
+    </div>
+  );
+  if (closed) return <div role="status" className="mt-5">{content}</div>;
+  return (
+    <dialog ref={dialog} onClose={() => setClosed(true)} aria-labelledby="password-result"
+      aria-describedby="password-instructions"
+      className="card-surface m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-6 text-ink shadow-xl backdrop:bg-ink-deep/60">
+      {content}
+      <button type="button" className="text-link mt-4 w-full justify-center" onClick={() => dialog.current?.close()}>
+        {english ? 'Close' : 'Cerrar'}
+      </button>
+    </dialog>
+  );
+}
+
 function RecoveryForm({
   lang,
   available,
@@ -41,6 +82,7 @@ function RecoveryForm({
   const [email, setEmail] = useState('');
   const [challenge, setChallenge] = useState('');
   const [complete, setComplete] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -93,7 +135,9 @@ function RecoveryForm({
         body: JSON.stringify(payload),
       });
       const result = await response.json() as { ok?: true; error?: string; challenge?: string };
-      if (!response.ok || !result.ok) {
+      if (!enrolling && challenge && result.error === 'password_change_unconfirmed') {
+        setUnconfirmed(true);
+      } else if (!response.ok || !result.ok) {
         setError(errorMessage(result.error ?? 'service', lang));
       } else if (challenge) {
         setComplete(true);
@@ -111,13 +155,14 @@ function RecoveryForm({
     }
   }
 
+  if (!enrolling && (complete || unconfirmed)) {
+    return <PasswordResult lang={lang} confirmed={complete} />;
+  }
   if (complete) {
     return (
       <div className="mt-4 space-y-3">
         <p ref={completeStatus} tabIndex={-1} role="status" className="text-sm leading-relaxed">
-          {enrolling
-            ? (english ? 'Your recovery email was verified and saved.' : 'Su correo de recuperación quedó verificado y guardado.')
-            : (english ? 'Your password was updated. Sign in with your new password.' : 'Su contraseña se actualizó. Ya puede ingresar con la nueva contraseña.')}
+          {english ? 'Your recovery email was verified and saved.' : 'Su correo de recuperación quedó verificado y guardado.'}
         </p>
         {onDismiss ? (
           <button type="button" onClick={onDismiss} className="button-primary w-full cursor-pointer">
