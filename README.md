@@ -21,7 +21,7 @@ Abre [localhost:3000](http://localhost:3000). La raíz redirige al [inicio en es
 
 Puedes trabajar en las páginas públicas sin configurar el correo. El contenido se lee de archivos JSON del repositorio y no requiere inicializar una base de datos local.
 
-> **Antes de probar el formulario de contacto**, configura un destino de pruebas en `CONTACT_FORM_ENDPOINT`. Si omites la variable, la aplicación usa el destino de Formspree incluido en el proyecto y puede enviar una consulta real.
+> **Antes de probar el formulario de contacto**, usa un destino de pruebas en `CONTACT_RECIPIENT_EMAIL` (cuando Resend está configurado) o en `CONTACT_FORM_ENDPOINT` (solo si Resend no está configurado). Si omites `CONTACT_RECIPIENT_EMAIL`, la aplicación envía las consultas a `info@faynshteynjuridico.com`.
 
 | Comando | Cuándo usarlo |
 | --- | --- |
@@ -86,7 +86,7 @@ En PowerShell, usa `if (!(Test-Path .env.local)) { Copy-Item .env.example .env.l
 
 | Función | Variables |
 | --- | --- |
-| Destino del [formulario de contacto](src/app/api/contact/route.ts) | `CONTACT_FORM_ENDPOINT` |
+| Destino del [formulario de contacto](src/app/api/contact/route.ts) | `RESEND_API_KEY`, `CONTACT_FROM` o `WEBMAIL_RECOVERY_FROM`, `CONTACT_RECIPIENT_EMAIL` (por defecto `info@faynshteynjuridico.com`); `CONTACT_FORM_ENDPOINT` opcional como respaldo |
 | Sesión del webmail | `WEBMAIL_SESSION_SECRET` |
 | Lectura de correo | `WEBMAIL_IMAP_HOST`, `WEBMAIL_IMAP_PORT` |
 | Envío de correo | `WEBMAIL_SMTP_HOST`, `WEBMAIL_SMTP_PORT` |

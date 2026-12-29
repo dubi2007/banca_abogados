@@ -1,8 +1,15 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
+import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
-import { contactLimits, contactServices } from '../../utils/contact';
+import {
+  buildWhatsAppHref,
+  contactLimits,
+  contactServices,
+  defaultContactRecipient,
+  formatContactWhatsAppMessage,
+  parseContactSubmission,
+} from '../../utils/contact';
 
 type ContactFormProps = {
   labels: {
@@ -15,45 +22,74 @@ type ContactFormProps = {
     submit: string;
   };
   language: 'es' | 'en';
+  whatsappPhone: string;
 };
 
-export default function ContactForm({ labels, language }: ContactFormProps) {
+export default function ContactForm({ labels, language, whatsappPhone }: ContactFormProps) {
   const [status, setStatus] = useState('');
+  const [statusTone, setStatusTone] = useState<'idle' | 'success' | 'error'>('idle');
+  const [whatsAppHref, setWhatsAppHref] = useState('');
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
+  const isEn = language === 'en';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
-    submitting.current = true;
-    setSending(true);
-    setStatus(language === 'en' ? 'Sending…' : 'Enviando…');
 
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
+    const submission = parseContactSubmission({ ...values, language });
+    if (!submission) {
+      setStatusTone('error');
+      setStatus(
+        isEn
+          ? 'Please review the required fields and try again.'
+          : 'Por favor, revisa los campos obligatorios e intenta de nuevo.',
+      );
+      return;
+    }
+
+    submitting.current = true;
+    setSending(true);
+    setStatusTone('idle');
+    setStatus(isEn ? 'Sending…' : 'Enviando…');
+
+    const href = buildWhatsAppHref(
+      whatsappPhone,
+      formatContactWhatsAppMessage(submission, labels.serviceOptions[submission.service]),
+    );
+    setWhatsAppHref(href);
+
+    const emailRequest = fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(submission),
+      keepalive: true,
+    });
+
+    // Open synchronously inside the submit gesture so popup blockers allow it.
+    window.open(href, '_blank', 'noopener,noreferrer');
 
     try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-
+      const response = await emailRequest;
       if (!response.ok) {
         throw new Error('Contact request failed');
       }
 
       form.reset();
+      setStatusTone('success');
       setStatus(
-        language === 'en'
-          ? 'The contact service received your message.'
-          : 'El servicio de contacto recibió tu mensaje.',
+        isEn
+          ? `Your inquiry was sent to ${defaultContactRecipient} and WhatsApp was opened with your formatted message.`
+          : `Tu consulta se envió a ${defaultContactRecipient} y se abrió WhatsApp con tu mensaje ordenado.`,
       );
     } catch {
+      setStatusTone('error');
       setStatus(
-        language === 'en'
-          ? 'An error occurred. Please try again.'
-          : 'Ocurrió un error. Por favor, intenta de nuevo.',
+        isEn
+          ? 'The email could not be sent right now. Please try again or continue your inquiry via WhatsApp.'
+          : 'No se pudo enviar al correo en este momento. Puedes intentar de nuevo o continuar tu consulta por WhatsApp.',
       );
     } finally {
       submitting.current = false;
@@ -78,7 +114,7 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
       <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink" htmlFor="service">
         {labels.service}
         <select className="form-field font-normal" id="service" name="service" required defaultValue="">
-          <option value="" disabled>{language === 'en' ? 'Select an area' : 'Selecciona un área'}</option>
+          <option value="" disabled>{isEn ? 'Select an area' : 'Selecciona un área'}</option>
           {contactServices.map((service) => (
             <option key={service} value={service}>{labels.serviceOptions[service]}</option>
           ))}
@@ -88,12 +124,37 @@ export default function ContactForm({ labels, language }: ContactFormProps) {
         {labels.message}
         <textarea className="form-field min-h-32 resize-y font-normal" id="message" name="message" rows={4} required maxLength={contactLimits.message} />
       </label>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
-        <button type="submit" className="button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60" disabled={sending}>
-          {sending && <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />}
-          {sending ? (language === 'en' ? 'Sending…' : 'Enviando…') : labels.submit}
-        </button>
-        <p className="text-sm" role="status">{status}</p>
+      <div className="grid gap-3 sm:col-span-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className="button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60" disabled={sending}>
+            {sending && <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />}
+            {sending ? (isEn ? 'Sending…' : 'Enviando…') : labels.submit}
+          </button>
+          {whatsAppHref && (
+            <a
+              href={whatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
+            >
+              {isEn ? 'Open message in WhatsApp' : 'Abrir mensaje en WhatsApp'}
+              <ArrowUpRight aria-hidden="true" size={15} />
+            </a>
+          )}
+        </div>
+        <p className="text-xs text-ink-muted">
+          {isEn
+            ? `When submitted, your inquiry will be sent to ${defaultContactRecipient} and WhatsApp will open with your formatted message.`
+            : `Al enviar, tu consulta se enviará a ${defaultContactRecipient} y se abrirá WhatsApp con el mensaje ordenado.`}
+        </p>
+        {status && (
+          <p
+            className={`text-sm ${statusTone === 'error' ? 'text-red-700' : statusTone === 'success' ? 'text-emerald-800' : 'text-ink-muted'}`}
+            role="status"
+          >
+            {status}
+          </p>
+        )}
       </div>
     </form>
   );

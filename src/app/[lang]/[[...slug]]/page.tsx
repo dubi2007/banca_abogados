@@ -326,7 +326,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
             </ul>
           </nav>
         </section>
-        <ContactForm language={language} labels={data.form} />
+        <ContactForm language={language} labels={data.form} whatsappPhone={phone} />
       </div>
     </>
   );
