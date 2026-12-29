@@ -284,7 +284,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
 
   return (
     <>
-      <PageHero title={data.title} subtitle={data.subtitle} image="/images/estudio/recepcion.webp" />
+      <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/contactenos.webp" />
       <div className="site-container grid items-start gap-6 py-10 sm:py-14 lg:grid-cols-[1fr_1.5fr] lg:gap-8">
         <section className="card-surface p-6 sm:p-8">
           <h2 className="text-2xl leading-tight">{language === 'en' ? 'Contact information' : 'Información de contacto'}</h2>
