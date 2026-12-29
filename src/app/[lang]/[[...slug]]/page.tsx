@@ -279,15 +279,65 @@ function MemberProfile({ member, language }: { member: (typeof directory.members
 
 function ContactPage({ language, t }: { language: Language; t: typeof es }) {
   const data = contact[language];
+  const english = language === 'en';
   const { email, phone, socials } = contact.channels;
   const phoneNumber = phone.replace(/\D/g, '');
+  const whatsappHref = buildWhatsAppHref(phone, data.whatsappMessage);
 
   return (
-    <>
-      <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/contactenos.webp" />
-      <div className="site-container grid items-start gap-6 py-10 sm:py-14 lg:grid-cols-[1fr_1.5fr] lg:gap-8">
+    <PracticeMotion key="contact">
+      <header className="on-dark relative isolate overflow-hidden border-b border-line bg-ink-deep text-white">
+        <div data-area-animate="hero-image" className="absolute inset-0" aria-hidden="true">
+          <Image
+            src="/images/headers/contactenos.webp"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="rounded-none object-cover object-[38%_20%] md:object-[center_20%]"
+          />
+        </div>
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-linear-to-t from-black/95 via-black/70 to-black/30 md:bg-linear-to-r md:from-black/92 md:via-black/72 md:to-black/25"
+        />
+        <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col justify-end py-10 sm:py-14 lg:py-16">
+          <div className="min-w-0 max-w-2xl">
+            <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
+              <span aria-hidden="true" className="w-10 border-t border-gold" />
+              {english ? 'Confidential advisory' : 'Atención confidencial'}
+            </p>
+            <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">
+              {data.title}
+            </h1>
+            <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">
+              {data.subtitle}
+            </p>
+            <div data-area-animate="hero-action" className="mt-6 flex flex-wrap items-center gap-5">
+              <a
+                data-area-action="down"
+                href="#consulta"
+                className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+              >
+                {english ? 'Send an inquiry' : 'Enviar consulta'}
+                <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
+              </a>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+              >
+                {english ? 'Direct WhatsApp' : 'WhatsApp directo'}
+                <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.6} />
+              </a>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div data-area-animate="section" className="site-container grid items-start gap-6 py-10 sm:py-14 lg:grid-cols-[1fr_1.5fr] lg:gap-8">
         <section className="card-surface p-6 sm:p-8">
-          <h2 className="text-2xl leading-tight">{language === 'en' ? 'Contact information' : 'Información de contacto'}</h2>
+          <h2 className="text-2xl leading-tight">{english ? 'Contact information' : 'Información de contacto'}</h2>
           <address className="mt-4 grid gap-4 text-sm not-italic">
             <p>{data.info.address}</p>
             <a className="text-gold-dark underline-offset-4 hover:underline" href={`tel:+${phoneNumber}`}>
@@ -298,7 +348,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
           </address>
           <a
             className="button-primary mt-5"
-            href={buildWhatsAppHref(phone, data.whatsappMessage)}
+            href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -307,7 +357,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
           </a>
           <nav aria-labelledby="contact-socials" className="mt-6 border-t border-line pt-5">
             <h3 id="contact-socials" className="font-sans text-sm font-semibold">
-              {language === 'en' ? 'Social media' : 'Redes sociales'}
+              {english ? 'Social media' : 'Redes sociales'}
             </h3>
             <ul className="mt-3 flex flex-wrap gap-2">
               {socials.map(({ label, href }) => (
@@ -328,7 +378,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
         </section>
         <ContactForm language={language} labels={data.form} whatsappPhone={phone} />
       </div>
-    </>
+    </PracticeMotion>
   );
 }
 
