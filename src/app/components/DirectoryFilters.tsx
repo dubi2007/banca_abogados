@@ -81,11 +81,11 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
 
   return (
     <section aria-labelledby="directory-team" className={preview ? 'site-container py-12 sm:py-16' : 'pb-16'}>
-      <header className={preview ? 'text-center' : 'on-dark relative isolate bg-ink-deep px-5 py-16 text-center text-white sm:py-20'}>
+      <header className={preview ? 'text-center' : 'on-dark relative isolate flex min-h-[calc(100svh-var(--site-nav-height))] flex-col justify-center overflow-hidden bg-ink-deep px-5 py-16 text-center text-white sm:py-20'}>
         {!preview && (
           <>
             <Image src="/images/estudio/sala-conferencias.webp" fill priority alt="" sizes="100vw"
-              className="-z-20 object-cover object-[center_54%]" />
+              className="-z-20 rounded-none object-cover object-[center_54%]" />
             <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/85 via-black/60 to-black/75" />
             <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-10 border-l border-gold" />
           </>
@@ -98,7 +98,7 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
           {english ? 'Find a professional by name, practice area or office.' : 'Encuentre a un profesional por nombre, área de práctica o sede.'}
         </p>
         <div role="search" aria-label={english ? 'Directory filters' : 'Filtros del directorio'}
-          className={`mx-auto grid gap-2 sm:grid-cols-3 ${preview ? 'mt-8 max-w-2xl' : 'mt-6 max-w-xl'}`}>
+          className={`mx-auto grid w-full gap-2 sm:grid-cols-3 ${preview ? 'mt-8 max-w-2xl' : 'mt-6 max-w-xl'}`}>
           {selects.map(({ key, label, options }) => (
             <div key={key} className="relative grid min-w-0">
               <label htmlFor={'directory-filter-' + key} className="sr-only">{label}</label>

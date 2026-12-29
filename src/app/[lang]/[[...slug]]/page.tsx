@@ -226,13 +226,13 @@ function MemberProfile({ member, language }: { member: (typeof directory.members
 
   return (
     <PracticeMotion key={member.id}>
-      <header className="border-b border-line bg-parchment">
-        <div className="site-container py-6 sm:py-9">
-          <Link href={directoryHref} className="text-link" data-area-action="back">
+      <header className="flex min-h-[calc(100svh-var(--site-nav-height))] flex-col border-b border-line bg-parchment">
+        <div className="site-container flex flex-1 flex-col py-6 sm:py-9">
+          <Link href={directoryHref} className="text-link w-fit" data-area-action="back">
             <ArrowLeft aria-hidden="true" size={17} strokeWidth={1.5} />
             {english ? 'Back to the directory' : 'Volver al directorio'}
           </Link>
-          <div className="grid items-center gap-8 py-8 md:grid-cols-[minmax(0,1fr)_minmax(13rem,20rem)] lg:gap-14 lg:py-12">
+          <div className="my-auto grid items-center gap-8 py-8 md:grid-cols-[minmax(0,1fr)_minmax(13rem,20rem)] lg:gap-14 lg:py-12">
             <div className="min-w-0">
               <p data-area-animate="hero-title" className="text-xs font-semibold tracking-[0.16em] text-gold-dark uppercase">
                 {member.role[language]}
@@ -301,7 +301,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
           aria-hidden="true"
           className="absolute inset-0 bg-linear-to-t from-black/95 via-black/70 to-black/30 md:bg-linear-to-r md:from-black/92 md:via-black/72 md:to-black/25"
         />
-        <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col justify-end py-10 sm:py-14 lg:py-16">
+        <div className="site-container relative flex min-h-[calc(100svh-var(--site-nav-height))] flex-col justify-end py-10 sm:py-14 lg:py-16">
           <div className="min-w-0 max-w-2xl">
             <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
               <span aria-hidden="true" className="w-10 border-t border-gold" />
@@ -388,9 +388,9 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
 
   return (
     <>
-      <header className="on-dark relative isolate flex min-h-[clamp(21rem,29vw,30rem)] flex-col items-center justify-center bg-ink-deep px-6 pt-12 pb-24 text-center">
+      <header className="on-dark relative isolate flex min-h-[calc(100svh-var(--site-nav-height))] flex-col items-center justify-center overflow-hidden bg-ink-deep px-6 pt-12 pb-24 text-center">
         <Image src="/images/estudio/sala-directorio.webp" alt="" fill priority sizes="100vw"
-          className="-z-20 object-cover object-[center_44%]" />
+          className="-z-20 rounded-none object-cover object-[center_44%]" />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/75 via-black/55 to-black/80" />
         <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
           Faynshteyn Abogados &amp; Consultores
@@ -456,10 +456,10 @@ function OfficeList({ language }: { language: Language }) {
     <PracticeMotion key="offices">
       <header className="on-dark relative isolate overflow-hidden bg-ink-deep text-white">
         <div data-area-animate="hero-image" className="absolute inset-0" aria-hidden="true">
-          <Image src="/images/estudio/sala-conferencias.webp" alt="" fill priority sizes="100vw" className="object-cover object-center" />
+          <Image src="/images/estudio/sala-conferencias.webp" alt="" fill priority sizes="100vw" className="rounded-none object-cover object-center" />
         </div>
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/95 via-black/65 to-black/25 md:bg-linear-to-r md:from-black/90 md:via-black/65 md:to-black/25" />
-        <div className="site-container relative flex min-h-[min(31rem,64svh)] flex-col items-start justify-end py-10 sm:py-14">
+        <div className="site-container relative flex min-h-[calc(100svh-var(--site-nav-height))] flex-col items-start justify-end py-10 sm:py-14 lg:py-16">
           <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.17em] text-gold uppercase">
             <span aria-hidden="true" className="w-10 border-t border-gold" />
             {english ? 'Where to find us' : 'Dónde encontrarnos'}
@@ -537,12 +537,22 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
   return (
     <>
       <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/productos-legales.webp">
-        <Link className="button-primary" href={`/${language}/contactenos`}>
+        <Link
+          className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+          href={`/${language}/contactenos#consulta`}
+        >
           {contactLabel}
-          <ArrowRight aria-hidden="true" size={18} />
+          <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
         </Link>
+        <a
+          href="#productos-lista"
+          className="inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+        >
+          {english ? 'View products' : 'Ver productos'}
+          <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
+        </a>
       </PageHero>
-      <div className="site-container py-10 sm:py-14">
+      <div id="productos-lista" className="site-container scroll-mt-[calc(var(--site-nav-height)+1rem)] py-10 sm:py-14">
         <div aria-hidden="true" className={`hidden px-7 pb-3 text-xs font-medium tracking-wider text-ink-muted uppercase md:grid ${columns}`}>
           <span>{english ? 'Product' : 'Producto'}</span>
           <span>{english ? 'Scope' : 'Alcance'}</span>
