@@ -20,6 +20,7 @@ import {
   formatContactWhatsAppMessage,
   parseContactSubmission,
 } from '../../utils/contact';
+import AnimatedSelect from './AnimatedSelect';
 
 type ContactFormProps = {
   labels: {
@@ -41,6 +42,7 @@ function ContactFormInner({ labels, language, whatsappPhone }: ContactFormProps)
   const [status, setStatus] = useState('');
   const [statusTone, setStatusTone] = useState<'idle' | 'success' | 'error'>('idle');
   const [buttonStatus, setButtonStatus] = useState<ButtonStatus>('idle');
+  const [service, setService] = useState('');
   const [whatsAppHref, setWhatsAppHref] = useState('');
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
@@ -101,6 +103,7 @@ function ContactFormInner({ labels, language, whatsappPhone }: ContactFormProps)
       }
 
       form.reset();
+      setService('');
       setStatusTone('success');
       setButtonStatus('success');
       holdTimer.current = setTimeout(() => setButtonStatus('idle'), 1800);
@@ -137,15 +140,23 @@ function ContactFormInner({ labels, language, whatsappPhone }: ContactFormProps)
         {labels.phone}
         <input className="form-field font-normal" id="phone" name="phone" type="tel" autoComplete="tel" maxLength={contactLimits.phone} />
       </label>
-      <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink" htmlFor="service">
-        {labels.service}
-        <select className="form-field font-normal" id="service" name="service" required defaultValue="">
-          <option value="" disabled>{isEn ? 'Select an area' : 'Selecciona un área'}</option>
-          {contactServices.map((service) => (
-            <option key={service} value={service}>{labels.serviceOptions[service]}</option>
-          ))}
-        </select>
-      </label>
+      <div className="grid min-w-0 gap-2 text-sm font-semibold text-ink">
+        <label htmlFor="service">{labels.service}</label>
+        <AnimatedSelect
+          id="service"
+          name="service"
+          required
+          value={service}
+          onValueChange={setService}
+          placeholder={isEn ? 'Select an area' : 'Selecciona un área'}
+          ariaLabel={labels.service}
+          variant="form"
+          options={contactServices.map((item) => ({
+            value: item,
+            label: labels.serviceOptions[item],
+          }))}
+        />
+      </div>
       <label className="grid min-w-0 gap-2 text-sm font-semibold text-ink sm:col-span-2" htmlFor="message">
         {labels.message}
         <textarea className="form-field min-h-32 resize-y font-normal" id="message" name="message" rows={4} required maxLength={contactLimits.message} />
@@ -199,7 +210,7 @@ function ContactFormInner({ labels, language, whatsappPhone }: ContactFormProps)
                 exit={{ opacity: 0, filter: blur.icon, transition: swap }}
                 whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
                 transition={{ ...press, opacity: swap, filter: swap }}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 text-sm font-medium text-gold-dark transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-ink"
               >
                 {isEn ? 'Open message in WhatsApp' : 'Abrir mensaje en WhatsApp'}
                 <ArrowUpRight aria-hidden="true" size={15} />

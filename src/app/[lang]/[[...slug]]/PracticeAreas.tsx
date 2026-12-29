@@ -65,8 +65,9 @@ export default function PracticeAreas({ lang, id, subtitle }: Props) {
                 <Reveal variant="text" delay={210} inView={false} asChild>
                   <div className="mt-6">
                     <PressAnchor
+                      shine
                       href="#practice-directory"
-                      className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+                      className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-white focus-visible:outline-white"
                     >
                       {english ? 'Explore practice areas' : 'Explorar especialidades'}
                       <ArrowDown
@@ -126,7 +127,7 @@ export default function PracticeAreas({ lang, id, subtitle }: Props) {
             <nav aria-label={english ? 'Practice area navigation' : 'Navegación de áreas de práctica'} className="mb-auto">
               <PressLink
                 href={directory}
-                className="group inline-flex min-h-11 items-center gap-2 rounded-md bg-black/75 px-3 text-sm font-medium text-white transition-colors hover:bg-black hover:text-gold"
+                className="group inline-flex min-h-11 items-center gap-2 rounded-md bg-black/75 px-3 text-sm font-medium text-white transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-black hover:text-gold"
               >
                 <ArrowLeft
                   aria-hidden="true"
@@ -148,8 +149,9 @@ export default function PracticeAreas({ lang, id, subtitle }: Props) {
                   <p className="mt-2 max-w-2xl text-base leading-relaxed text-white/95 sm:text-lg">{area.description}</p>
                 </div>
                 <PressLink
+                  shine
                   href={contact}
-                  className="group inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white md:justify-self-end"
+                  className="group inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-white focus-visible:outline-white md:justify-self-end"
                 >
                   {english ? 'Request a consultation' : 'Agendar una consulta'}
                   <ArrowRight

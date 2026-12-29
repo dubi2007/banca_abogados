@@ -257,7 +257,8 @@ function MemberProfile({ member, language }: { member: (typeof directory.members
                 )}
                 <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
                   <PressLink
-                    className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white"
+                    shine
+                    className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-ink hover:text-white"
                     href={contactHref}
                   >
                     {english ? 'Request a consultation' : 'Agendar una consulta'}
@@ -343,8 +344,9 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
             <Reveal variant="text" delay={180} inView={false} asChild>
               <div className="mt-6 flex flex-wrap items-center gap-5">
                 <PressAnchor
+                  shine
                   href="#consulta"
-                  className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+                  className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-white focus-visible:outline-white"
                 >
                   {english ? 'Send an inquiry' : 'Enviar consulta'}
                   <ArrowDown
@@ -358,7 +360,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+                  className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-[color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-white hover:text-gold"
                 >
                   {english ? 'Direct WhatsApp' : 'WhatsApp directo'}
                   <ArrowUpRight
@@ -386,6 +388,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
               <a className="text-gold-dark underline-offset-4 hover:underline [overflow-wrap:anywhere]" href={`mailto:${email}`}>{email}</a>
             </address>
             <PressAnchor
+              shine
               className="button-primary group mt-5"
               href={whatsappHref}
               target="_blank"
@@ -406,7 +409,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
                 {socials.map(({ label, href }) => (
                   <li key={label}>
                     <PressAnchor
-                      className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
+                      className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-medium text-gold-dark transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-ink"
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -452,7 +455,7 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
         </h1>
         <Reveal variant="text" delay={150} inView={false} asChild>
           <PressAnchor href="#quienes-somos"
-            className="group absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
+            className="group absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-black/50 focus-visible:outline-gold">
             {language === 'en' ? 'Who we are' : 'Quiénes somos'}
             <ArrowDown
               aria-hidden="true"
@@ -536,7 +539,7 @@ function OfficeList({ language }: { language: Language }) {
             <div className="mt-5">
               <PressAnchor
                 href="#office-locations"
-                className="group inline-flex min-h-11 items-center gap-2.5 border-b border-gold text-sm font-semibold text-white transition-colors hover:text-gold"
+                className="group inline-flex min-h-11 items-center gap-2.5 border-b border-gold text-sm font-semibold text-white transition-[color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-white hover:text-gold"
               >
                 {english ? 'See locations' : 'Ver ubicaciones'}
                 <ArrowDown
@@ -586,7 +589,7 @@ function OfficeList({ language }: { language: Language }) {
                     </div>
                   </address>
                   <PressAnchor
-                    className="group mt-5 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md border border-line bg-parchment px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-gold-dark hover:text-gold-dark"
+                    className="group mt-5 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md border border-line bg-parchment px-4 py-2 text-sm font-semibold text-ink transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-paper hover:text-gold-dark"
                     href={directions.href}
                   >
                     {english ? 'Get directions' : 'Cómo llegar'}
@@ -609,8 +612,9 @@ function OfficeList({ language }: { language: Language }) {
           <div className="site-container flex flex-wrap items-center justify-between gap-5 py-8">
             <h2 className="text-2xl leading-tight">{english ? 'Would you like to arrange a consultation?' : '¿Desea coordinar una consulta?'}</h2>
             <PressLink
+              shine
               href={contactHref}
-              className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white"
+              className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-ink hover:text-white"
             >
               {english ? 'Contact the firm' : 'Contactar al estudio'}
               <ArrowRight
@@ -636,7 +640,8 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
     <>
       <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/productos-legales.webp">
         <PressLink
-          className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+          shine
+          className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-white focus-visible:outline-white"
           href={`/${language}/contactenos#consulta`}
         >
           {contactLabel}
@@ -649,7 +654,7 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
         </PressLink>
         <PressAnchor
           href="#productos-lista"
-          className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+          className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-[color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-white hover:text-gold"
         >
           {english ? 'View products' : 'Ver productos'}
           <ArrowDown
@@ -671,7 +676,7 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
         <ul className="grid gap-3">
           <RevealGroup variant="card" holdDelay={70} asChild>
             {data.items.map(({ title, description, price, priceOnRequest, icon }) => (
-              <li className={`card-surface grid items-start gap-2.5 p-5 transition-[border-color,box-shadow] duration-200 hover:border-gold-dark/70 hover:shadow-sm md:p-7 ${columns}`} key={title}>
+              <li className={`card-surface grid items-start gap-2.5 p-5 transition-[border-color,box-shadow] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark/70 hover:shadow-sm md:p-7 ${columns}`} key={title}>
                 <div className="flex items-start gap-3">
                   <ServiceIcon name={icon} />
                   <h2 className="text-xl leading-snug sm:text-2xl">{title}</h2>
@@ -682,7 +687,7 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
                     <PressLink
                       href={`/${language}/contactenos`}
                       aria-label={english ? `Contact us about ${title}` : `Consultar por ${title}`}
-                      className="group inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 transition-colors hover:text-ink md:min-h-6"
+                      className="group inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-ink md:min-h-6"
                     >
                       {price}
                       <ArrowRight

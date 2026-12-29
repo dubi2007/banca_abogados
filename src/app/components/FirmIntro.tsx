@@ -76,7 +76,7 @@ export default function FirmIntro({ lang }: { lang: Language }) {
             </p>
           </div>
         </div>
-        <button type="button" onClick={dismiss} className="absolute top-5 right-6 inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs tracking-wider text-white/85 hover:text-gold sm:top-8 sm:right-10 lg:top-11 lg:right-13">
+        <button type="button" onClick={dismiss} className="absolute top-5 right-6 inline-flex min-h-11 cursor-pointer items-center gap-2 px-2 text-xs tracking-wider text-white/85 transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-gold sm:top-8 sm:right-10 lg:top-11 lg:right-13">
           {english ? 'Skip introduction' : 'Saltar presentación'}
           <ArrowRight aria-hidden="true" size={16} strokeWidth={1.5} />
         </button>

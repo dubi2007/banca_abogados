@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { motion, useScroll, useTransform, type HTMLMotionProps } from 'motion/react';
 import { Effect, Effects, type EffectProps } from '@animate-ui/react/primitives/effects/effect';
+import { Shine } from '@animate-ui/react/primitives/effects/shine';
 import {
   blur,
   ReducedMotionConfig,
@@ -190,13 +191,14 @@ export function ScrollRevealItem(props: ScrollRevealItemProps) {
   );
 }
 
-type PressLinkProps = React.ComponentProps<typeof MotionLink>;
+type PressLinkProps = React.ComponentProps<typeof MotionLink> & {
+  shine?: boolean;
+};
 
-function PressLinkInner(props: PressLinkProps) {
+function PressLinkInner({ shine = false, ...props }: PressLinkProps) {
   const reduce = useShouldReduceMotion();
   const press = useTempoTransition(spring.press);
-
-  return (
+  const link = (
     <MotionLink
       initial={{ transform: 'scale(1)' }}
       whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
@@ -204,6 +206,16 @@ function PressLinkInner(props: PressLinkProps) {
       {...props}
     />
   );
+
+  if (shine) {
+    return (
+      <Shine enableOnHover duration={750} opacity={0.28} color="rgba(255,255,255,0.85)" asChild>
+        {link}
+      </Shine>
+    );
+  }
+
+  return link;
 }
 
 export function PressLink(props: PressLinkProps) {
@@ -214,13 +226,14 @@ export function PressLink(props: PressLinkProps) {
   );
 }
 
-type PressAnchorProps = HTMLMotionProps<'a'>;
+type PressAnchorProps = HTMLMotionProps<'a'> & {
+  shine?: boolean;
+};
 
-function PressAnchorInner(props: PressAnchorProps) {
+function PressAnchorInner({ shine = false, ...props }: PressAnchorProps) {
   const reduce = useShouldReduceMotion();
   const press = useTempoTransition(spring.press);
-
-  return (
+  const anchor = (
     <motion.a
       initial={{ transform: 'scale(1)' }}
       whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
@@ -228,6 +241,16 @@ function PressAnchorInner(props: PressAnchorProps) {
       {...props}
     />
   );
+
+  if (shine) {
+    return (
+      <Shine enableOnHover duration={750} opacity={0.28} color="rgba(255,255,255,0.85)" asChild>
+        {anchor}
+      </Shine>
+    );
+  }
+
+  return anchor;
 }
 
 export function PressAnchor(props: PressAnchorProps) {

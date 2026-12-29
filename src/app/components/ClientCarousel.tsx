@@ -94,7 +94,7 @@ function ClientCarouselInner({ english }: { english: boolean }) {
             transition={press}
             aria-label={english ? 'Previous clients' : 'Clientes anteriores'}
             onClick={() => move(-1)}
-            className="grid size-11 cursor-pointer place-items-center border border-line bg-paper text-ink transition-colors hover:border-gold-dark hover:text-gold-dark"
+            className="grid size-11 cursor-pointer place-items-center border border-line bg-paper text-ink transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-gold-dark"
           >
             <ChevronLeft aria-hidden="true" size={18} />
           </motion.button>
@@ -110,7 +110,7 @@ function ClientCarouselInner({ english }: { english: boolean }) {
               userControlledMotion.current = true;
               setIsPaused((paused) => !paused);
             }}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border border-line bg-paper px-3 text-xs font-medium text-ink transition-colors hover:border-gold-dark hover:text-gold-dark"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border border-line bg-paper px-3 text-xs font-medium text-ink transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-gold-dark"
           >
             {isPaused
               ? <Play aria-hidden="true" size={15} />
@@ -128,7 +128,7 @@ function ClientCarouselInner({ english }: { english: boolean }) {
             transition={press}
             aria-label={english ? 'Next clients' : 'Clientes siguientes'}
             onClick={() => move(1)}
-            className="grid size-11 cursor-pointer place-items-center border border-line bg-paper text-ink transition-colors hover:border-gold-dark hover:text-gold-dark"
+            className="grid size-11 cursor-pointer place-items-center border border-line bg-paper text-ink transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-gold-dark"
           >
             <ChevronRight aria-hidden="true" size={18} />
           </motion.button>

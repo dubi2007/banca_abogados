@@ -4,7 +4,8 @@ import Lenis from 'lenis';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
-function isIntroModalVisible() {
+function isScrollLocked() {
+  if (document.body.hasAttribute('data-scroll-locked')) return true;
   const intro = document.querySelector('#firm-intro[open]');
   return intro !== null && getComputedStyle(intro).visibility !== 'hidden';
 }
@@ -25,7 +26,7 @@ export default function SmoothScroll() {
 
     const syncIntroLock = () => {
       if (!lenis) return;
-      if (isIntroModalVisible()) lenis.stop();
+      if (isScrollLocked()) lenis.stop();
       else lenis.start();
     };
 
@@ -75,7 +76,7 @@ export default function SmoothScroll() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['open'],
+        attributeFilter: ['open', 'data-scroll-locked'],
       });
       document.addEventListener('click', onClick);
     };

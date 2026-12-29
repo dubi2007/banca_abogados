@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { Highlight, HighlightItem } from '@animate-ui/react/primitives/effects/highlight';
 import {
   blur,
   ReducedMotionConfig,
@@ -70,7 +71,7 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
 
       <motion.button
         ref={toggle}
-        className="order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-line transition-colors hover:border-gold-dark hover:text-gold-dark lg:hidden"
+        className="order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-line transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-gold-dark lg:hidden"
         type="button"
         initial={{ transform: 'scale(1)' }}
         whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
@@ -89,44 +90,49 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
         aria-label={lang === 'en' ? 'Main navigation' : 'Navegación principal'}
         className="hidden lg:ml-auto lg:block"
       >
-        <ul className="flex items-center gap-3 xl:gap-5">
-          {links.map(({ path, label }) => {
-            const href = `/${lang}/${path}`;
-            const current = pathname === href ? 'page' : pathname.startsWith(`${href}/`) ? 'location' : undefined;
-            const isContact = path === 'contactenos';
+        <Highlight hover click={false} controlledItems className="rounded-md bg-parchment">
+          <ul className="flex items-center gap-0.5 xl:gap-1">
+            {links.map(({ path, label }) => {
+              const href = `/${lang}/${path}`;
+              const current = pathname === href ? 'page' : pathname.startsWith(`${href}/`) ? 'location' : undefined;
+              const isContact = path === 'contactenos';
 
-            return (
-              <li key={path}>
-                {isContact ? (
-                  <PressLink
-                    href={href}
-                    aria-current={current}
-                    className="inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-3 text-sm font-medium text-white transition-colors hover:bg-gold-dark xl:px-4"
-                  >
-                    {label}
-                    <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
-                  </PressLink>
-                ) : (
-                  <Link
-                    href={href}
-                    aria-current={current}
-                    className="relative flex min-h-11 items-center text-sm font-medium text-ink transition-colors hover:text-gold-dark [&[aria-current]]:text-gold-dark"
-                  >
-                    {label}
-                    {current && (
-                      <motion.span
-                        layoutId="site-nav-active"
-                        transition={selection}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-1 h-0.5 bg-gold-dark"
-                      />
-                    )}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              return (
+                <li key={path}>
+                  {isContact ? (
+                    <PressLink
+                      shine
+                      href={href}
+                      aria-current={current}
+                      className="ml-2 inline-flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-lg bg-ink px-3 text-sm font-medium text-white transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-gold-dark xl:px-4"
+                    >
+                      {label}
+                      <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                    </PressLink>
+                  ) : (
+                    <HighlightItem value={path} asChild>
+                      <Link
+                        href={href}
+                        aria-current={current}
+                        className="relative z-10 flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium text-ink transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-gold-dark [&[aria-current]]:text-gold-dark xl:px-2.5"
+                      >
+                        {label}
+                        {current && (
+                          <motion.span
+                            layoutId="site-nav-active"
+                            transition={selection}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-2 bottom-1 h-0.5 bg-gold-dark xl:inset-x-2.5"
+                          />
+                        )}
+                      </Link>
+                    </HighlightItem>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Highlight>
       </nav>
 
       {/* Mobile navigation animated menu */}
@@ -153,9 +159,10 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
                   <li key={path}>
                     {isContact ? (
                       <PressLink
+                        shine
                         href={href}
                         aria-current={current}
-                        className="mt-3 inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-gold-dark"
+                        className="mt-3 inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-4 text-sm font-medium text-white transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:bg-gold-dark"
                         onClick={() => setExpanded(false)}
                       >
                         {label}
@@ -165,7 +172,7 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
                       <Link
                         href={href}
                         aria-current={current}
-                        className="flex min-h-11 items-center border-b border-line text-sm font-medium text-ink transition-colors hover:text-gold-dark [&[aria-current]]:text-gold-dark [&[aria-current]]:underline [&[aria-current]]:underline-offset-[0.4em]"
+                        className="flex min-h-11 items-center border-b border-line text-sm font-medium text-ink transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-gold-dark [&[aria-current]]:text-gold-dark [&[aria-current]]:underline [&[aria-current]]:underline-offset-[0.4em]"
                         onClick={() => setExpanded(false)}
                       >
                         {label}
@@ -194,7 +201,7 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
               lang={option}
               aria-label={option === 'es' ? 'Español' : 'English'}
               aria-current={isCurrent ? 'true' : undefined}
-              className="relative grid min-h-11 min-w-7 place-items-center text-ink-muted transition-colors hover:text-gold-dark aria-current:text-gold-dark"
+              className="relative grid min-h-11 min-w-7 place-items-center text-ink-muted transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-gold-dark aria-current:text-gold-dark"
               onClick={() => setExpanded(false)}
             >
               {option.toUpperCase()}

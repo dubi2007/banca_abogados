@@ -25,7 +25,7 @@ export default function NotFoundContent() {
       </Reveal>
       <Reveal variant="text" delay={190} inView={false} asChild>
         <nav aria-label="Opciones de navegación" className="mt-8 flex flex-wrap justify-center gap-4">
-          <PressLink href="/es" className="button-primary">
+          <PressLink shine href="/es" className="button-primary">
             Ir al inicio
           </PressLink>
           <Link href="/en" className="text-link">

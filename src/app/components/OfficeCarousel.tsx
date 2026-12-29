@@ -95,7 +95,7 @@ function OfficeCarouselInner({ lang }: { lang: Language }) {
               type="button"
               aria-pressed={isCurrent}
               onClick={() => setActive(index)}
-              className="relative min-h-11 cursor-pointer text-sm text-ink-muted transition-colors hover:text-ink aria-pressed:font-semibold aria-pressed:text-gold-dark"
+              className="relative min-h-11 cursor-pointer text-sm text-ink-muted transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-ink aria-pressed:font-semibold aria-pressed:text-gold-dark"
             >
               {city}
               {isCurrent && (

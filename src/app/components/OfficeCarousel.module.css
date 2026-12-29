@@ -12,8 +12,15 @@
   width: 2.75rem;
   height: 3rem;
   flex: none;
+  border-radius: 9999px;
   color: var(--color-gold-dark);
   cursor: pointer;
+  transition: color 320ms cubic-bezier(0.25, 0.1, 0.25, 1), background-color 320ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.arrow:hover {
+  color: var(--color-ink);
+  background-color: var(--color-parchment);
 }
 
 .deck {

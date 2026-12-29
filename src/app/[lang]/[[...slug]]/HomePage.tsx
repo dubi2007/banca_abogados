@@ -8,6 +8,7 @@ import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
 import PracticeAreaLink from '../../components/PracticeAreaLink';
+import FaqAccordion from '../../components/FaqAccordion';
 import { HeroBackdrop, PressLink, Reveal, RevealGroup } from '../../components/MotionPrimitives';
 
 type Props = {
@@ -71,6 +72,7 @@ export default function HomePage({ lang, t }: Props) {
             <Reveal variant="text" delay={160} inView={false} asChild>
               <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
                 <PressLink
+                  shine
                   href={`/${lang}/contactenos#consulta`}
                   className="button-primary group border-gold bg-gold text-ink-deep hover:border-white hover:bg-white hover:text-ink-deep focus-visible:outline-white"
                 >
@@ -83,7 +85,7 @@ export default function HomePage({ lang, t }: Props) {
                   />
                 </PressLink>
                 <PressLink
-                  className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white transition-colors hover:border-gold hover:text-gold focus-visible:outline-white"
+                  className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white transition-[color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold hover:text-gold focus-visible:outline-white"
                   href={`/${lang}/nosotros`}
                 >
                   {copy.about}
@@ -128,22 +130,7 @@ export default function HomePage({ lang, t }: Props) {
           <Reveal variant="text" asChild>
             <h2 id="home-faq" className="section-heading">{english ? 'Frequently asked questions' : 'Preguntas frecuentes'}</h2>
           </Reveal>
-          <div className="divide-y divide-line border-y border-line">
-            <RevealGroup variant="card" holdDelay={75} asChild>
-              {home.faqs[lang].items.map(({ q, a }) => (
-                <details key={q} className="faq-disclosure group">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-5 font-serif text-xl text-ink focus-visible:outline-gold-dark [&::-webkit-details-marker]:hidden">
-                    {q}
-                    <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center rounded-full border border-gold-dark text-ink transition-colors duration-[350ms] ease-[cubic-bezier(0.215,0.61,0.355,1)] group-open:bg-gold/20">
-                      <span className="absolute h-px w-4 bg-current" />
-                      <span className="absolute h-4 w-px bg-current transition-[transform,opacity] duration-[350ms] ease-[cubic-bezier(0.215,0.61,0.355,1)] group-open:rotate-90 group-open:opacity-0 motion-reduce:transition-none" />
-                    </span>
-                  </summary>
-                  <p className="max-w-prose pb-6 leading-relaxed text-ink-muted">{a}</p>
-                </details>
-              ))}
-            </RevealGroup>
-          </div>
+          <FaqAccordion items={home.faqs[lang].items} />
         </div>
       </section>
 
@@ -180,7 +167,7 @@ export default function HomePage({ lang, t }: Props) {
               <h2 id="home-contact" className="section-heading">{copy.invitation}</h2>
               <p className="mt-2 max-w-2xl leading-relaxed">{copy.invitationCopy}</p>
             </div>
-            <PressLink href={`/${lang}/contactenos#consulta`} className="button-primary group focus-visible:outline-gold-dark">
+            <PressLink shine href={`/${lang}/contactenos#consulta`} className="button-primary group focus-visible:outline-gold-dark">
               {copy.contact}
               <ArrowRight
                 aria-hidden="true"

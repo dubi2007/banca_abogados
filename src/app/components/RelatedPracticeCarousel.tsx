@@ -83,7 +83,7 @@ function RelatedPracticeCarouselInner({ lang, items }: Props) {
     return () => window.clearInterval(timer);
   }, [autoRequested, canRotate, inView, keyboardWithin, move, pointerOver]);
 
-  const control = 'inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line text-ink transition-colors hover:border-gold-dark hover:text-gold-dark disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-line disabled:hover:text-ink';
+  const control = 'inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line text-ink transition-[color,background-color,border-color] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:border-gold-dark hover:bg-parchment/70 hover:text-gold-dark disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-line disabled:hover:bg-transparent disabled:hover:text-ink';
 
   return (
     <section
@@ -109,7 +109,7 @@ function RelatedPracticeCarouselInner({ lang, items }: Props) {
                   initial={{ transform: 'scale(1)' }}
                   whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
                   transition={press}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-ink transition-colors hover:text-gold-dark"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-ink transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-gold-dark"
                   onClick={() => setAutoRequested((value) => !value)}
                 >
                   {autoRequested ? <Pause aria-hidden="true" size={16} /> : <Play aria-hidden="true" size={16} />}

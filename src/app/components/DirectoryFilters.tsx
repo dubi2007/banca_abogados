@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, ChevronDown, Search, X } from 'lucide-react';
+import { ArrowUpRight, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -16,6 +16,7 @@ import {
 } from '@animate-ui/react/utils/motion';
 import type directory from '../../data/directorio.json';
 import type { Language } from '../../utils/i18n';
+import AnimatedSelect from './AnimatedSelect';
 import { HeroBackdrop, PressLink, Reveal, ScrollRevealItem } from './MotionPrimitives';
 
 const emptyFilters = { category: 'todos', area: 'todos', location: 'todos', name: '' };
@@ -119,19 +120,20 @@ function DirectoryFiltersInner({ data, lang, preview = false }: { data: typeof d
           <div role="search" aria-label={english ? 'Directory filters' : 'Filtros del directorio'}
             className={`mx-auto grid w-full gap-2 sm:grid-cols-3 ${preview ? 'mt-8 max-w-2xl' : 'mt-6 max-w-xl'}`}>
             {selects.map(({ key, label, options }) => (
-              <div key={key} className="relative grid min-w-0">
+              <div key={key} className="min-w-0">
                 <label htmlFor={'directory-filter-' + key} className="sr-only">{label}</label>
-                <select
-                  data-directory-select={preview ? 'preview' : 'full'}
+                <AnimatedSelect
                   id={'directory-filter-' + key}
-                  aria-controls="directory-results"
-                  className={field + ' cursor-pointer appearance-none pr-9 text-center ' + (preview ? 'h-13' : 'h-12')}
                   value={filters[key]}
-                  onChange={(event) => setFilters((previous) => ({ ...previous, [key]: event.target.value }))}
-                >
-                  {options.map((option) => <option className="bg-paper text-ink" value={option.id} key={option.id}>{option.id === 'todos' ? label : option[lang]}</option>)}
-                </select>
-                <ChevronDown aria-hidden="true" size={17} className={`pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 ${preview ? 'text-gold-dark' : 'text-gold'}`} />
+                  onValueChange={(value) => setFilters((previous) => ({ ...previous, [key]: value }))}
+                  options={options.map((option) => ({
+                    value: option.id,
+                    label: option.id === 'todos' ? label : option[lang],
+                  }))}
+                  ariaLabel={label}
+                  ariaControls="directory-results"
+                  variant={preview ? 'preview' : 'hero'}
+                />
               </div>
             ))}
             <label className="relative sm:col-span-3">
@@ -141,7 +143,7 @@ function DirectoryFiltersInner({ data, lang, preview = false }: { data: typeof d
               <input
                 type="search"
                 aria-controls="directory-results"
-                className={field + ' pr-12 pl-5 ' + (preview ? 'h-16 shadow-md placeholder:text-ink-muted' : 'h-14 placeholder:text-white/90')}
+                className={field + ' pr-12 pl-5 transition-[color,background-color,border-color,box-shadow] duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] ' + (preview ? 'h-16 shadow-md placeholder:text-ink-muted' : 'h-14 placeholder:text-white/90')}
                 placeholder={english ? 'Looking for someone in particular?' : '¿Busca a alguien en especial?'}
                 value={filters.name}
                 onChange={(event) => setFilters((previous) => ({ ...previous, name: event.target.value }))}
@@ -164,7 +166,7 @@ function DirectoryFiltersInner({ data, lang, preview = false }: { data: typeof d
               whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
               transition={press}
               onClick={() => setFilters(emptyFilters)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-gold-dark transition-colors hover:text-ink hover:underline"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-gold-dark transition-colors duration-[320ms] ease-[cubic-bezier(0.25,0.1,0.25,1)] hover:text-ink hover:underline"
             >
               <X aria-hidden="true" size={16} strokeWidth={1.5} />
               {clearLabel}
