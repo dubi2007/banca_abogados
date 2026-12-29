@@ -142,11 +142,6 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
             </a>
           )}
         </div>
-        <p className="text-xs text-ink-muted">
-          {isEn
-            ? `When submitted, your inquiry will be sent to ${defaultContactRecipient} and WhatsApp will open with your formatted message.`
-            : `Al enviar, tu consulta se enviará a ${defaultContactRecipient} y se abrirá WhatsApp con el mensaje ordenado.`}
-        </p>
         {status && (
           <p
             className={`text-sm ${statusTone === 'error' ? 'text-red-700' : statusTone === 'success' ? 'text-emerald-800' : 'text-ink-muted'}`}
