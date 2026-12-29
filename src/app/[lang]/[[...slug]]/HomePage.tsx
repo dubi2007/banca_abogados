@@ -9,6 +9,7 @@ import home from '../../../data/home.json';
 import type translations from '../../../data/es.json';
 import type { Language } from '../../../utils/i18n';
 import PracticeAreaLink from '../../components/PracticeAreaLink';
+import { PressLink, Reveal, RevealGroup } from '../../components/MotionPrimitives';
 
 type Props = {
   lang: Language;
@@ -53,45 +54,55 @@ export default function HomePage({ lang, t }: Props) {
         />
         <div aria-hidden="true" className="absolute inset-0 bg-black/70 md:bg-transparent md:bg-linear-to-r md:from-black/90 md:via-black/70 md:to-black/15" />
         <div className="site-container relative flex min-h-[calc(100dvh-var(--site-nav-height)-1px)] flex-col justify-center py-12 lg:py-16">
-          <p className="mb-4 flex items-center gap-3 text-xs font-semibold tracking-[0.13em] text-gold uppercase">
-            <span aria-hidden="true" className="h-px w-6 shrink-0 bg-gold" />
-            Faynshteyn Abogados &amp; Consultores
-          </p>
+          <Reveal variant="text" delay={40} inView={false} asChild>
+            <p className="mb-4 flex items-center gap-3 text-xs font-semibold tracking-[0.13em] text-gold uppercase">
+              <span aria-hidden="true" className="h-px w-6 shrink-0 bg-gold" />
+              Faynshteyn Abogados &amp; Consultores
+            </p>
+          </Reveal>
           <h1 id="firm-advisory" className="max-w-[16ch] font-serif text-balance text-[clamp(2.55rem,5.1vw,4.65rem)] leading-[1.08] text-white">
             {copy.heroTitle}
           </h1>
           <div className="mt-5 max-w-[33rem]">
-            <p className="text-base leading-relaxed text-white/95 sm:text-lg">{copy.heroCopy}</p>
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Link
-                href={`/${lang}/contactenos#consulta`}
-                className="button-primary border-gold bg-gold text-ink-deep hover:border-white hover:bg-white hover:text-ink-deep focus-visible:outline-white"
-              >
-                {copy.contact}
-                <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
-              </Link>
-              <Link
-                className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white hover:text-gold focus-visible:outline-white"
-                href={`/${lang}/nosotros`}
-              >
-                {copy.about}
-              </Link>
-            </div>
+            <Reveal variant="text" delay={90} inView={false} asChild>
+              <p className="text-base leading-relaxed text-white/95 sm:text-lg">{copy.heroCopy}</p>
+            </Reveal>
+            <Reveal variant="text" delay={160} inView={false} asChild>
+              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <PressLink
+                  href={`/${lang}/contactenos#consulta`}
+                  className="button-primary border-gold bg-gold text-ink-deep hover:border-white hover:bg-white hover:text-ink-deep focus-visible:outline-white"
+                >
+                  {copy.contact}
+                  <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
+                </PressLink>
+                <Link
+                  className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold/50 text-sm font-medium text-white transition-colors hover:text-gold focus-visible:outline-white"
+                  href={`/${lang}/nosotros`}
+                >
+                  {copy.about}
+                </Link>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       <section aria-labelledby="home-practice-areas" className="site-container py-14 sm:py-20">
-        <h2 id="home-practice-areas" className="mb-10 text-center font-sans text-xl font-medium uppercase text-ink-muted">
-          {english ? 'Our ' : 'Nuestras '}
-          <strong className="text-gold-dark">{english ? 'practice areas' : 'áreas'}</strong>
-        </h2>
+        <Reveal variant="text" asChild>
+          <h2 id="home-practice-areas" className="mb-10 text-center font-sans text-xl font-medium uppercase text-ink-muted">
+            {english ? 'Our ' : 'Nuestras '}
+            <strong className="text-gold-dark">{english ? 'practice areas' : 'áreas'}</strong>
+          </h2>
+        </Reveal>
         <ul className="mx-auto grid max-w-5xl gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {home.practice_areas[lang].map(({ link, title, desc, icon }) => (
-            <li key={link} className="min-w-0">
-              <PracticeAreaLink variant="featured" icon={icon} href={`/${lang}${link}`} title={title} description={desc} />
-            </li>
-          ))}
+          <RevealGroup variant="card" holdDelay={70} asChild>
+            {home.practice_areas[lang].map(({ link, title, desc, icon }) => (
+              <li key={link} className="min-w-0">
+                <PracticeAreaLink variant="featured" icon={icon} href={`/${lang}${link}`} title={title} description={desc} />
+              </li>
+            ))}
+          </RevealGroup>
         </ul>
         <div className="mt-8 text-center">
           <Link className="text-link focus-visible:outline-gold-dark" href={`/${lang}/areas`}>
@@ -103,15 +114,17 @@ export default function HomePage({ lang, t }: Props) {
 
       <section aria-labelledby="home-faq" className="border-y border-line bg-parchment py-14 sm:py-20">
         <div className="site-container grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
-          <h2 id="home-faq" className="section-heading">{english ? 'Frequently asked questions' : 'Preguntas frecuentes'}</h2>
+          <Reveal variant="text" asChild>
+            <h2 id="home-faq" className="section-heading">{english ? 'Frequently asked questions' : 'Preguntas frecuentes'}</h2>
+          </Reveal>
           <div className="divide-y divide-line border-y border-line">
             {home.faqs[lang].items.map(({ q, a }) => (
-              <details key={q} className="group">
+              <details key={q} className="faq-disclosure group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-5 font-serif text-xl text-ink focus-visible:outline-gold-dark [&::-webkit-details-marker]:hidden">
                   {q}
-                  <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center rounded-full border border-gold-dark text-ink group-open:bg-gold/20">
+                  <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center rounded-full border border-gold-dark text-ink transition-colors duration-[350ms] ease-[cubic-bezier(0.215,0.61,0.355,1)] group-open:bg-gold/20">
                     <span className="absolute h-px w-4 bg-current" />
-                    <span className="absolute h-4 w-px bg-current group-open:hidden" />
+                    <span className="absolute h-4 w-px bg-current transition-[transform,opacity] duration-[350ms] ease-[cubic-bezier(0.215,0.61,0.355,1)] group-open:rotate-90 group-open:opacity-0 motion-reduce:transition-none" />
                   </span>
                 </summary>
                 <p className="max-w-prose pb-6 leading-relaxed text-ink-muted">{a}</p>
@@ -125,17 +138,21 @@ export default function HomePage({ lang, t }: Props) {
 
       <section aria-labelledby="home-commitment" className="border-t border-line py-14 sm:py-16">
         <div className="site-container">
-          <h2 id="home-commitment" className="section-heading">{commitment.title}</h2>
+          <Reveal variant="text" asChild>
+            <h2 id="home-commitment" className="section-heading">{commitment.title}</h2>
+          </Reveal>
           <ul className="mt-7 grid gap-x-10 md:grid-cols-3">
-            {commitment.items.map(({ title, desc }, index) => (
-              <li key={title} className="border-t border-gold-dark/35 py-5 sm:py-6">
-                <p aria-hidden="true" className="mb-2 text-xs font-semibold tracking-[0.12em] text-gold-dark">
-                  {String(index + 1).padStart(2, '0')}
-                </p>
-                <h3 className="font-serif text-xl leading-snug text-ink">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed">{desc}</p>
-              </li>
-            ))}
+            <RevealGroup variant="card" holdDelay={85} asChild>
+              {commitment.items.map(({ title, desc }, index) => (
+                <li key={title} className="border-t border-gold-dark/35 py-5 sm:py-6">
+                  <p aria-hidden="true" className="mb-2 text-xs font-semibold tracking-[0.12em] text-gold-dark">
+                    {String(index + 1).padStart(2, '0')}
+                  </p>
+                  <h3 className="font-serif text-xl leading-snug text-ink">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed">{desc}</p>
+                </li>
+              ))}
+            </RevealGroup>
           </ul>
         </div>
       </section>
@@ -144,16 +161,18 @@ export default function HomePage({ lang, t }: Props) {
       <ClientCarousel english={english} />
 
       <section aria-labelledby="home-contact" className="site-container py-12 sm:py-16">
-        <div className="card-surface flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-l-4 border-l-gold-dark p-6 sm:p-9">
-          <div className="min-w-0">
-            <h2 id="home-contact" className="section-heading">{copy.invitation}</h2>
-            <p className="mt-2 max-w-2xl leading-relaxed">{copy.invitationCopy}</p>
+        <Reveal variant="card" asChild>
+          <div className="card-surface flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-l-4 border-l-gold-dark p-6 sm:p-9">
+            <div className="min-w-0">
+              <h2 id="home-contact" className="section-heading">{copy.invitation}</h2>
+              <p className="mt-2 max-w-2xl leading-relaxed">{copy.invitationCopy}</p>
+            </div>
+            <PressLink href={`/${lang}/contactenos#consulta`} className="button-primary focus-visible:outline-gold-dark">
+              {copy.contact}
+              <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} className="shrink-0" />
+            </PressLink>
           </div>
-          <Link href={`/${lang}/contactenos#consulta`} className="button-primary focus-visible:outline-gold-dark">
-            {copy.contact}
-            <ArrowRight aria-hidden="true" size={16} strokeWidth={1.7} className="shrink-0" />
-          </Link>
-        </div>
+        </Reveal>
       </section>
     </>
   );

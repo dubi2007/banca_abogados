@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import ImageWithFallback from './ImageWithFallback';
+import { Reveal } from './MotionPrimitives';
 
 type Props = {
   title: string;
@@ -40,12 +41,16 @@ export default function PageHero({ title, subtitle, image, fallbackImage, childr
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">
-                {subtitle}
-              </p>
+              <Reveal variant="text" delay={80} inView={false} asChild>
+                <p className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">
+                  {subtitle}
+                </p>
+              </Reveal>
             )}
             {children && (
-              <div className="mt-6 flex flex-wrap items-center gap-5">{children}</div>
+              <Reveal variant="text" delay={150} inView={false} asChild>
+                <div className="mt-6 flex flex-wrap items-center gap-5">{children}</div>
+              </Reveal>
             )}
           </div>
         </div>
@@ -60,8 +65,16 @@ export default function PageHero({ title, subtitle, image, fallbackImage, childr
           <h1 className="text-[clamp(2.05rem,4.4vw,3.85rem)] leading-[1.1] text-balance [overflow-wrap:anywhere]">
             {title}
           </h1>
-          {subtitle && <p className="mt-4 max-w-xl text-base leading-relaxed sm:text-lg">{subtitle}</p>}
-          {children && <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6">{children}</div>}
+          {subtitle && (
+            <Reveal variant="text" delay={80} inView={false} asChild>
+              <p className="mt-4 max-w-xl text-base leading-relaxed sm:text-lg">{subtitle}</p>
+            </Reveal>
+          )}
+          {children && (
+            <Reveal variant="text" delay={150} inView={false} asChild>
+              <div className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6">{children}</div>
+            </Reveal>
+          )}
         </div>
       </div>
     </header>

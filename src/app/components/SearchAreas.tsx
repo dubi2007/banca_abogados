@@ -1,7 +1,16 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  ReducedMotionConfig,
+  scale,
+  spring,
+  transition,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from '@animate-ui/react/utils/motion';
 import type { AreaItem } from '../../types';
 import type { Language } from '../../utils/i18n';
 import PracticeAreaLink from './PracticeAreaLink';
@@ -16,12 +25,16 @@ function normalize(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-export default function SearchAreas({ items, lang, placeholder }: Props) {
+function SearchAreasInner({ items, lang, placeholder }: Props) {
   const [query, setQuery] = useState('');
   const [urlInitialized, setUrlInitialized] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const english = lang === 'en';
   const label = english ? 'Search practice areas' : 'Buscar áreas de práctica';
+  const reduce = useShouldReduceMotion();
+  const reflow = useTempoTransition(spring.reflow);
+  const fade = useTempoTransition(transition.fade);
+  const press = useTempoTransition(spring.press);
 
   useEffect(() => {
     const syncQuery = () => {
@@ -67,42 +80,75 @@ export default function SearchAreas({ items, lang, placeholder }: Props) {
               onChange={(event) => setQuery(event.target.value)}
               placeholder={placeholder}
             />
-            {query && (
-              <button
-                type="button"
-                aria-label={english ? 'Clear search' : 'Limpiar búsqueda'}
-                className="absolute inset-y-0 right-0 grid min-w-11 cursor-pointer place-items-center text-ink-muted hover:text-ink focus-visible:outline-offset-[-4px]"
-                onClick={() => {
-                  setQuery('');
-                  field.current?.focus();
-                }}
-              >
-                <X aria-hidden="true" size={18} />
-              </button>
-            )}
+            <AnimatePresence initial={false}>
+              {query && (
+                <motion.button
+                  key="clear-search"
+                  type="button"
+                  aria-label={english ? 'Clear search' : 'Limpiar búsqueda'}
+                  initial={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)' }}
+                  animate={{ opacity: 1, transform: 'scale(1)' }}
+                  exit={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)', transition: fade }}
+                  whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+                  transition={{ ...press, opacity: fade }}
+                  className="absolute inset-y-0 right-0 grid min-w-11 cursor-pointer place-items-center text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-4px]"
+                  onClick={() => {
+                    setQuery('');
+                    field.current?.focus();
+                  }}
+                >
+                  <X aria-hidden="true" size={18} />
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
         </div>
-        <p role="status" aria-atomic="true" className="pb-1 text-sm">{results.length} {resultLabel}</p>
+        <p role="status" aria-atomic="true" className="pb-1 text-sm tabular-nums">{results.length} {resultLabel}</p>
       </div>
       {results.length === 0 ? (
-        <p id="practice-results" data-area-animate="section" className="border-l-2 border-gold bg-parchment p-5 text-ink">
+        <motion.p
+          key="no-practice-results"
+          id="practice-results"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={fade}
+          className="border-l-2 border-gold bg-parchment p-5 text-ink"
+        >
           {english ? 'No areas match your search. Try “corporate”, “labour” or “tax”.' : 'No encontramos coincidencias. Pruebe con «corporativo», «laboral» o «tributario».'}
-        </p>
+        </motion.p>
       ) : (
         <ul id="practice-results" className="grid border-b border-line md:grid-cols-2 md:gap-x-10">
-          {results.map(({ id, title, description }, index) => (
-            <li key={id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0 border-t border-line">
-              <PracticeAreaLink
-                href={'/' + lang + '/areas/' + id}
-                title={title}
-                description={description}
-                heading="h3"
-                variant="editorial"
-              />
-            </li>
-          ))}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {results.map(({ id, title, description }) => (
+              <motion.li
+                key={id}
+                layout
+                initial={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: reduce ? 1 : 0.96, transition: fade }}
+                transition={{ ...reflow, opacity: fade }}
+                className="min-w-0 border-t border-line"
+              >
+                <PracticeAreaLink
+                  href={'/' + lang + '/areas/' + id}
+                  title={title}
+                  description={description}
+                  heading="h3"
+                  variant="editorial"
+                />
+              </motion.li>
+            ))}
+          </AnimatePresence>
         </ul>
       )}
     </div>
+  );
+}
+
+export default function SearchAreas(props: Props) {
+  return (
+    <ReducedMotionConfig>
+      <SearchAreasInner {...props} />
+    </ReducedMotionConfig>
   );
 }

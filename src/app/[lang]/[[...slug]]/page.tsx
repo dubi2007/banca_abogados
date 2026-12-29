@@ -21,6 +21,7 @@ import NewsTabs from '../../components/NewsTabs';
 import ContactForm from '../../components/ContactForm';
 import PageHero from '../../components/PageHero';
 import PracticeMotion from '../../components/PracticeMotion';
+import { PressAnchor, PressLink, Reveal, RevealGroup } from '../../components/MotionPrimitives';
 import ServiceIcon from '../../components/ServiceIcon';
 import type { Language } from '../../../utils/i18n';
 import HomePage from './HomePage';
@@ -314,15 +315,15 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
               {data.subtitle}
             </p>
             <div data-area-animate="hero-action" className="mt-6 flex flex-wrap items-center gap-5">
-              <a
+              <PressAnchor
                 data-area-action="down"
                 href="#consulta"
                 className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
               >
                 {english ? 'Send an inquiry' : 'Enviar consulta'}
                 <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
-              </a>
-              <a
+              </PressAnchor>
+              <PressAnchor
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -330,7 +331,7 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
               >
                 {english ? 'Direct WhatsApp' : 'WhatsApp directo'}
                 <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.6} />
-              </a>
+              </PressAnchor>
             </div>
           </div>
         </div>
@@ -392,55 +393,63 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
         <Image src="/images/estudio/sala-directorio.webp" alt="" fill priority sizes="100vw"
           className="-z-20 rounded-none object-cover object-[center_44%]" />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/75 via-black/55 to-black/80" />
-        <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
-          Faynshteyn Abogados &amp; Consultores
-        </p>
+        <Reveal variant="text" delay={40} inView={false} asChild>
+          <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
+            Faynshteyn Abogados &amp; Consultores
+          </p>
+        </Reveal>
         <h1 className="max-w-2xl font-sans text-[clamp(1.5rem,2.1vw,2.125rem)] leading-snug font-light text-balance text-white">
           {t['header.subtitle.about']}
         </h1>
-        <a href="#quienes-somos"
-          className="absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
-          {language === 'en' ? 'Who we are' : 'Quiénes somos'}
-          <ArrowDown aria-hidden="true" size={15} />
-        </a>
+        <Reveal variant="text" delay={150} inView={false} asChild>
+          <a href="#quienes-somos"
+            className="absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
+            {language === 'en' ? 'Who we are' : 'Quiénes somos'}
+            <ArrowDown aria-hidden="true" size={15} />
+          </a>
+        </Reveal>
       </header>
 
-      <section aria-labelledby="quienes-somos" className="site-container py-11 text-center">
-        <h2 id="quienes-somos" className="scroll-mt-[calc(var(--site-nav-height)+2rem)] font-sans text-lg font-extrabold tracking-wide text-gold-dark uppercase">
-          {t['nav.about']}
-        </h2>
-        <p className="mx-auto mt-2 max-w-2xl text-[0.9375rem] leading-snug text-pretty text-ink-muted">
-          {about.historia[language]}
-        </p>
-        <div className="mt-5 flex flex-col items-center gap-1">
-          <button type="button" disabled aria-describedby="brochure-status"
-            className="cursor-not-allowed text-sm font-semibold text-gold-dark uppercase underline underline-offset-4">
-            {language === 'en' ? 'Download brochure' : 'Descargar brochure'}
-          </button>
-          <span id="brochure-status" className="text-xs text-ink-muted">
-            {language === 'en' ? 'Coming soon' : 'Próximamente'}
-          </span>
-        </div>
-      </section>
+      <Reveal variant="text" asChild>
+        <section aria-labelledby="quienes-somos" className="site-container py-11 text-center">
+          <h2 id="quienes-somos" className="scroll-mt-[calc(var(--site-nav-height)+2rem)] font-sans text-lg font-extrabold tracking-wide text-gold-dark uppercase">
+            {t['nav.about']}
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-[0.9375rem] leading-snug text-pretty text-ink-muted">
+            {about.historia[language]}
+          </p>
+          <div className="mt-5 flex flex-col items-center gap-1">
+            <button type="button" disabled aria-describedby="brochure-status"
+              className="cursor-not-allowed text-sm font-semibold text-gold-dark uppercase underline underline-offset-4">
+              {language === 'en' ? 'Download brochure' : 'Descargar brochure'}
+            </button>
+            <span id="brochure-status" className="text-xs text-ink-muted">
+              {language === 'en' ? 'Coming soon' : 'Próximamente'}
+            </span>
+          </div>
+        </section>
+      </Reveal>
 
       <div className={aboutStyles.band}>
         <div className={aboutStyles.values}>
-          <section className="md:text-right">
-            <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{mission.title}</h2>
-            <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:mr-0" />
-            <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{mission.text}</p>
-          </section>
-          <div className={aboutStyles.brand}>
-            <Image src="/images/intro/logo_fondo_transparente.png" alt="Faynshteyn Abogados & Consultores"
-              width={150} height={134} className="h-auto w-24" />
-            <span aria-hidden="true" className="font-serif text-lg tracking-wider text-ink uppercase">Faynshteyn</span>
-            <span aria-hidden="true" className="text-[0.65rem] tracking-widest text-gold-dark uppercase">Abogados &amp; Consultores</span>
-          </div>
-          <section className="md:text-left">
-            <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{vision.title}</h2>
-            <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:ml-0" />
-            <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{vision.text}</p>
-          </section>
+          <RevealGroup variant="card" holdDelay={90} asChild>
+            <section className="md:text-right">
+              <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{mission.title}</h2>
+              <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:mr-0" />
+              <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{mission.text}</p>
+            </section>
+            <div className={aboutStyles.brand}>
+              <Image src="/images/intro/logo_fondo_transparente.png" alt="Faynshteyn Abogados & Consultores"
+                width={150} height={134} className="h-auto w-24" />
+              <span aria-hidden="true" className="font-serif text-lg tracking-wider text-ink uppercase">Faynshteyn</span>
+              <span aria-hidden="true" className="text-[0.65rem] tracking-widest text-gold-dark uppercase">Abogados &amp; Consultores</span>
+            </div>
+            <section className="md:text-left">
+              <h2 className="font-sans text-lg font-extrabold tracking-wide text-gold-dark">{vision.title}</h2>
+              <span aria-hidden="true" className="mx-auto mt-1 mb-3 block w-5 border-t border-gold md:ml-0" />
+              <p className="text-[0.9375rem] leading-snug text-pretty text-ink-muted">{vision.text}</p>
+            </section>
+          </RevealGroup>
         </div>
       </div>
     </>
@@ -537,20 +546,20 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
   return (
     <>
       <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/productos-legales.webp">
-        <Link
+        <PressLink
           className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
           href={`/${language}/contactenos#consulta`}
         >
           {contactLabel}
           <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
-        </Link>
-        <a
+        </PressLink>
+        <PressAnchor
           href="#productos-lista"
           className="inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
         >
           {english ? 'View products' : 'Ver productos'}
           <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
-        </a>
+        </PressAnchor>
       </PageHero>
       <div id="productos-lista" className="site-container scroll-mt-[calc(var(--site-nav-height)+1rem)] py-10 sm:py-14">
         <div aria-hidden="true" className={`hidden px-7 pb-3 text-xs font-medium tracking-wider text-ink-muted uppercase md:grid ${columns}`}>
@@ -559,27 +568,29 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
           <span className="text-right">{english ? 'Engagement' : 'Contratación'}</span>
         </div>
         <ul className="grid gap-3">
-          {data.items.map(({ title, description, price, priceOnRequest, icon }) => (
-            <li className={`card-surface grid items-start gap-2.5 p-5 md:p-7 ${columns}`} key={title}>
-              <div className="flex items-start gap-3">
-                <ServiceIcon name={icon} />
-                <h2 className="text-xl leading-snug sm:text-2xl">{title}</h2>
-              </div>
-              <p className="pl-8 text-sm leading-relaxed md:pt-1 md:pl-0">{description}</p>
-              <div className="pl-8 text-sm md:pt-1 md:pl-0 md:text-right">
-                {priceOnRequest ? (
-                  <Link
-                    href={`/${language}/contactenos`}
-                    aria-label={english ? `Contact us about ${title}` : `Consultar por ${title}`}
-                    className="inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 hover:text-ink md:min-h-6"
-                  >
-                    {price}
-                    <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
-                  </Link>
-                ) : <p className="font-medium text-ink">{price}</p>}
-              </div>
-            </li>
-          ))}
+          <RevealGroup variant="card" holdDelay={70} asChild>
+            {data.items.map(({ title, description, price, priceOnRequest, icon }) => (
+              <li className={`card-surface grid items-start gap-2.5 p-5 transition-[border-color,box-shadow] duration-200 hover:border-gold-dark/70 hover:shadow-sm md:p-7 ${columns}`} key={title}>
+                <div className="flex items-start gap-3">
+                  <ServiceIcon name={icon} />
+                  <h2 className="text-xl leading-snug sm:text-2xl">{title}</h2>
+                </div>
+                <p className="pl-8 text-sm leading-relaxed md:pt-1 md:pl-0">{description}</p>
+                <div className="pl-8 text-sm md:pt-1 md:pl-0 md:text-right">
+                  {priceOnRequest ? (
+                    <Link
+                      href={`/${language}/contactenos`}
+                      aria-label={english ? `Contact us about ${title}` : `Consultar por ${title}`}
+                      className="inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 transition-colors hover:text-ink md:min-h-6"
+                    >
+                      {price}
+                      <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                    </Link>
+                  ) : <p className="font-medium text-ink">{price}</p>}
+                </div>
+              </li>
+            ))}
+          </RevealGroup>
         </ul>
       </div>
     </>

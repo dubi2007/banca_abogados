@@ -1,17 +1,28 @@
 'use client';
 
 import Image from 'next/image';
+import { motion } from 'motion/react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { useRef, useState } from 'react';
+import {
+  ReducedMotionConfig,
+  scale,
+  spring,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from '@animate-ui/react/utils/motion';
 import offices from '../../data/sedes.json';
 import type { Language } from '../../utils/i18n';
 import styles from './OfficeCarousel.module.css';
 
-export default function OfficeCarousel({ lang }: { lang: Language }) {
+function OfficeCarouselInner({ lang }: { lang: Language }) {
   const en = lang === 'en';
   const items = offices[lang].items;
   const [active, setActive] = useState(0);
   const start = useRef(0);
+  const reduce = useShouldReduceMotion();
+  const press = useTempoTransition(spring.press);
+  const selection = useTempoTransition(spring.selection);
   const move = (step: number) => setActive(i => (i + step + items.length) % items.length);
 
   return (
@@ -20,9 +31,17 @@ export default function OfficeCarousel({ lang }: { lang: Language }) {
         {en ? 'Our ' : 'Nuestras '}<strong className="text-gold-dark">{en ? 'offices' : 'sedes'}</strong>
       </h2>
       <div className={styles.carousel}>
-        <button type="button" className={styles.arrow} onClick={() => move(-1)} aria-label={en ? 'Previous office' : 'Sede anterior'}>
+        <motion.button
+          type="button"
+          className={styles.arrow}
+          initial={{ transform: 'scale(1)' }}
+          whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+          transition={press}
+          onClick={() => move(-1)}
+          aria-label={en ? 'Previous office' : 'Sede anterior'}
+        >
           <ChevronLeft aria-hidden="true" />
-        </button>
+        </motion.button>
         <div className={styles.deck}
           onTouchStart={e => { start.current = e.touches[0].clientX; }}
           onTouchEnd={e => {
@@ -49,16 +68,42 @@ export default function OfficeCarousel({ lang }: { lang: Language }) {
             </div>
           ))}
         </div>
-        <button type="button" className={styles.arrow} onClick={() => move(1)} aria-label={en ? 'Next office' : 'Siguiente sede'}>
+        <motion.button
+          type="button"
+          className={styles.arrow}
+          initial={{ transform: 'scale(1)' }}
+          whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+          transition={press}
+          onClick={() => move(1)}
+          aria-label={en ? 'Next office' : 'Siguiente sede'}
+        >
           <ChevronRight aria-hidden="true" />
-        </button>
+        </motion.button>
       </div>
       <p aria-live="polite" className="sr-only">{items[active].city}, {items[active].country}</p>
       <div className="mt-8 flex justify-center gap-5">
-        {items.map(({ city }, index) => (
-          <button key={city} type="button" aria-pressed={active === index} onClick={() => setActive(index)}
-            className="min-h-11 cursor-pointer border-b-2 border-transparent text-sm text-ink-muted aria-pressed:border-gold aria-pressed:font-semibold aria-pressed:text-gold-dark">{city}</button>
-        ))}
+        {items.map(({ city }, index) => {
+          const isCurrent = active === index;
+          return (
+            <button
+              key={city}
+              type="button"
+              aria-pressed={isCurrent}
+              onClick={() => setActive(index)}
+              className="relative min-h-11 cursor-pointer text-sm text-ink-muted transition-colors hover:text-ink aria-pressed:font-semibold aria-pressed:text-gold-dark"
+            >
+              {city}
+              {isCurrent && (
+                <motion.span
+                  layoutId="office-city-active"
+                  transition={selection}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-gold"
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
       <details className="mx-auto mt-4 max-w-xl px-5 text-xs leading-6 text-ink-muted">
         <summary className="cursor-pointer">{en ? 'Photo credits' : 'Créditos fotográficos'}</summary>
@@ -67,5 +112,13 @@ export default function OfficeCarousel({ lang }: { lang: Language }) {
         <p>{en ? 'Cropped and converted to WebP.' : 'Imágenes recortadas y convertidas a WebP.'}</p>
       </details>
     </section>
+  );
+}
+
+export default function OfficeCarousel(props: { lang: Language }) {
+  return (
+    <ReducedMotionConfig>
+      <OfficeCarouselInner {...props} />
+    </ReducedMotionConfig>
   );
 }

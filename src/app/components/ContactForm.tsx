@@ -1,7 +1,17 @@
 'use client';
 
-import { ArrowUpRight, Loader2 } from 'lucide-react';
-import { type FormEvent, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  blur,
+  ReducedMotionConfig,
+  scale,
+  spring,
+  transition,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from '@animate-ui/react/utils/motion';
 import {
   buildWhatsAppHref,
   contactLimits,
@@ -25,13 +35,23 @@ type ContactFormProps = {
   whatsappPhone: string;
 };
 
-export default function ContactForm({ labels, language, whatsappPhone }: ContactFormProps) {
+type ButtonStatus = 'idle' | 'loading' | 'success' | 'error';
+
+function ContactFormInner({ labels, language, whatsappPhone }: ContactFormProps) {
   const [status, setStatus] = useState('');
   const [statusTone, setStatusTone] = useState<'idle' | 'success' | 'error'>('idle');
+  const [buttonStatus, setButtonStatus] = useState<ButtonStatus>('idle');
   const [whatsAppHref, setWhatsAppHref] = useState('');
   const [sending, setSending] = useState(false);
   const submitting = useRef(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isEn = language === 'en';
+  const reduce = useShouldReduceMotion();
+  const press = useTempoTransition(spring.press);
+  const resize = useTempoTransition(spring.reflow);
+  const swap = useTempoTransition(transition.swap);
+
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,6 +62,7 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
     const submission = parseContactSubmission({ ...values, language });
     if (!submission) {
       setStatusTone('error');
+      setButtonStatus('error');
       setStatus(
         isEn
           ? 'Please review the required fields and try again.'
@@ -50,8 +71,10 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
       return;
     }
 
+    clearTimeout(holdTimer.current);
     submitting.current = true;
     setSending(true);
+    setButtonStatus('loading');
     setStatusTone('idle');
     setStatus(isEn ? 'Sending…' : 'Enviando…');
 
@@ -79,6 +102,8 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
 
       form.reset();
       setStatusTone('success');
+      setButtonStatus('success');
+      holdTimer.current = setTimeout(() => setButtonStatus('idle'), 1800);
       setStatus(
         isEn
           ? `Your inquiry was sent to ${defaultContactRecipient} and WhatsApp was opened with your formatted message.`
@@ -86,6 +111,7 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
       );
     } catch {
       setStatusTone('error');
+      setButtonStatus('error');
       setStatus(
         isEn
           ? 'The email could not be sent right now. Please try again or continue your inquiry via WhatsApp.'
@@ -126,31 +152,85 @@ export default function ContactForm({ labels, language, whatsappPhone }: Contact
       </label>
       <div className="grid gap-3 sm:col-span-2">
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-60" disabled={sending}>
-            {sending && <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />}
-            {sending ? (isEn ? 'Sending…' : 'Enviando…') : labels.submit}
-          </button>
-          {whatsAppHref && (
-            <a
-              href={whatsAppHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
-            >
-              {isEn ? 'Open message in WhatsApp' : 'Abrir mensaje en WhatsApp'}
-              <ArrowUpRight aria-hidden="true" size={15} />
-            </a>
-          )}
-        </div>
-        {status && (
-          <p
-            className={`text-sm ${statusTone === 'error' ? 'text-red-700' : statusTone === 'success' ? 'text-emerald-800' : 'text-ink-muted'}`}
-            role="status"
+          <motion.button
+            type="submit"
+            layout
+            disabled={sending}
+            aria-live="polite"
+            initial={{ transform: 'scale(1)' }}
+            whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+            transition={{ ...press, layout: resize }}
+            style={{ borderRadius: 8 }}
+            className="button-primary cursor-pointer overflow-hidden disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {status}
-          </p>
-        )}
+            <span className="relative inline-flex items-center">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={buttonStatus}
+                  layout="position"
+                  initial={{ opacity: 0, filter: blur.icon }}
+                  animate={{ opacity: 1, filter: 'blur(0px)' }}
+                  exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+                  transition={{ ...swap, layout: resize }}
+                  className="inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  {buttonStatus === 'loading' && <Loader2 aria-hidden="true" size={15} className="motion-safe:animate-spin" />}
+                  {buttonStatus === 'success' && <Check aria-hidden="true" size={15} strokeWidth={2} />}
+                  {buttonStatus === 'loading'
+                    ? (isEn ? 'Sending…' : 'Enviando…')
+                    : buttonStatus === 'success'
+                      ? (isEn ? 'Sent' : 'Enviado')
+                      : buttonStatus === 'error'
+                        ? (isEn ? 'Try again' : 'Reintentar')
+                        : labels.submit}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          </motion.button>
+          <AnimatePresence initial={false}>
+            {whatsAppHref && (
+              <motion.a
+                key="whatsapp-fallback"
+                href={whatsAppHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                initial={{ opacity: 0, filter: blur.icon, transform: 'scale(1)' }}
+                animate={{ opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }}
+                exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+                whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+                transition={{ ...press, opacity: swap, filter: swap }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-4 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
+              >
+                {isEn ? 'Open message in WhatsApp' : 'Abrir mensaje en WhatsApp'}
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </motion.a>
+            )}
+          </AnimatePresence>
+        </div>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {status && (
+            <motion.p
+              key={`${statusTone}-${status}`}
+              initial={{ opacity: 0, filter: blur.icon }}
+              animate={{ opacity: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+              transition={swap}
+              className={`text-sm ${statusTone === 'error' ? 'text-red-700' : statusTone === 'success' ? 'text-emerald-800' : 'text-ink-muted'}`}
+              role="status"
+            >
+              {status}
+            </motion.p>
+          )}
+        </AnimatePresence>
       </div>
     </form>
+  );
+}
+
+export default function ContactForm(props: ContactFormProps) {
+  return (
+    <ReducedMotionConfig>
+      <ContactFormInner {...props} />
+    </ReducedMotionConfig>
   );
 }

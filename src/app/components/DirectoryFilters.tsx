@@ -1,9 +1,18 @@
 'use client';
 
 import { ArrowUpRight, ChevronDown, Search, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import {
+  ReducedMotionConfig,
+  scale,
+  spring,
+  transition,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from '@animate-ui/react/utils/motion';
 import type directory from '../../data/directorio.json';
 import type { Language } from '../../utils/i18n';
 
@@ -23,10 +32,15 @@ function initialsFor(name: string) {
   return words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2);
 }
 
-export default function DirectoryFilters({ data, lang, preview = false }: { data: typeof directory; lang: Language; preview?: boolean }) {
+function DirectoryFiltersInner({ data, lang, preview = false }: { data: typeof directory; lang: Language; preview?: boolean }) {
   const [filters, setFilters] = useState(emptyFilters);
   const [urlInitialized, setUrlInitialized] = useState(false);
   const english = lang === 'en';
+  const reduce = useShouldReduceMotion();
+  const reflow = useTempoTransition(spring.reflow);
+  const fade = useTempoTransition(transition.fade);
+  const press = useTempoTransition(spring.press);
+
   const selects = [
     { key: 'category', label: english ? 'Category' : 'Categoría', options: data.filters.categories },
     { key: 'area', label: english ? 'Practice area' : 'Área de práctica', options: data.filters.areas },
@@ -133,75 +147,113 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
 
       <div hidden={preview && !active} className={preview ? undefined : 'site-container'}>
         <div className={active ? 'my-4 flex min-h-11 flex-wrap items-center justify-between gap-x-6' : 'sr-only'}>
-          <p role="status" aria-atomic="true" className="text-sm text-ink-muted">{members.length} {count}</p>
+          <p role="status" aria-atomic="true" className="text-sm tabular-nums text-ink-muted">{members.length} {count}</p>
           {active && (
-            <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold-dark hover:text-ink hover:underline">
+            <motion.button
+              type="button"
+              initial={{ transform: 'scale(1)' }}
+              whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+              transition={press}
+              onClick={() => setFilters(emptyFilters)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-gold-dark transition-colors hover:text-ink hover:underline"
+            >
               <X aria-hidden="true" size={16} strokeWidth={1.5} />
               {clearLabel}
-            </button>
+            </motion.button>
           )}
         </div>
 
         {members.length === 0 ? (
-          <p id="directory-results" data-area-animate="section" className="border-l-2 border-gold bg-parchment p-5 text-ink">
+          <motion.p
+            key="no-directory-results"
+            id="directory-results"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={fade}
+            className="border-l-2 border-gold bg-parchment p-5 text-ink"
+          >
             {english ? 'No matching profiles. Try a different name or clear the filters.' : 'No encontramos perfiles. Pruebe con otro nombre o limpie los filtros.'}
-          </p>
+          </motion.p>
         ) : (
           <ul id="directory-results" className={preview ? 'grid border-b border-line lg:grid-cols-2 lg:gap-x-10 xl:gap-x-14' :
             'mx-auto mt-10 grid max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6'}>
-            {members.map((member, index) => {
-              if (!preview) {
+            <AnimatePresence mode="popLayout" initial={false}>
+              {members.map((member) => {
+                if (!preview) {
+                  return (
+                    <motion.li
+                      key={member.id}
+                      layout
+                      initial={{ opacity: 0, scale: reduce ? 1 : 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: reduce ? 1 : 0.95, transition: fade }}
+                      transition={{ ...reflow, opacity: fade }}
+                      className="min-w-0"
+                    >
+                      <motion.div
+                        initial={{ transform: 'scale(1)' }}
+                        whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.choice})` }}
+                        transition={press}
+                      >
+                        <Link href={`/${lang}/directorio/${member.id}`}
+                          className="group relative flex aspect-[2/3] min-h-64 items-end overflow-hidden rounded-md bg-neutral-300 transition-[box-shadow,translate] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-gold-dark motion-reduce:transition-shadow motion-reduce:hover:translate-y-0">
+                          {member.image ? (
+                            <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 182px, (min-width: 640px) 32vw, 47vw"
+                              className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100" />
+                          ) : (
+                            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-parchment to-line pb-20 font-serif text-5xl text-gold-dark">
+                              {initialsFor(member.name)}
+                            </span>
+                          )}
+                          <div className="relative w-full bg-linear-to-t from-black via-black/80 to-transparent px-2 pt-16 pb-5 text-center">
+                            <h2 className="font-sans text-sm leading-tight font-extrabold text-balance text-white uppercase group-hover:text-gold group-focus-visible:text-gold [overflow-wrap:anywhere]">{member.name}</h2>
+                            <p className="mt-1 text-[0.6875rem] leading-tight font-medium text-balance text-white uppercase">{member.role[lang]}</p>
+                          </div>
+                        </Link>
+                      </motion.div>
+                    </motion.li>
+                  );
+                }
+                const area = data.filters.areas.find(({ id }) => id === member.area)?.[lang];
+                const location = data.filters.locations.find(({ id }) => id === member.location)?.[lang];
                 return (
-                  <li key={member.id} className="min-w-0">
-                    <Link href={`/${lang}/directorio/${member.id}`}
-                      className="group relative flex aspect-[2/3] min-h-64 items-end overflow-hidden rounded-md bg-neutral-300 focus-visible:outline-gold-dark">
-                      {member.image ? (
-                        <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 182px, (min-width: 640px) 32vw, 47vw"
-                          className="object-cover object-top motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105 group-focus-visible:scale-105" />
-                      ) : (
-                        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-parchment to-line pb-20 font-serif text-5xl text-gold-dark">
-                          {initialsFor(member.name)}
+                  <motion.li
+                    key={member.id}
+                    layout
+                    initial={{ opacity: 0, scale: reduce ? 1 : 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: reduce ? 1 : 0.95, transition: fade }}
+                    transition={{ ...reflow, opacity: fade }}
+                    className="min-w-0 border-t border-line"
+                  >
+                    <Link
+                      href={'/' + lang + '/directorio/' + member.id}
+                      className="group grid h-full grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)] items-center gap-4 py-5 sm:grid-cols-[minmax(6rem,8.5rem)_minmax(0,1fr)] sm:gap-6 sm:py-7 xl:grid-cols-[minmax(7rem,9.5rem)_minmax(0,1fr)]"
+                    >
+                      <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-parchment ring-1 ring-line/80">
+                        {member.image ? (
+                          <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 152px, (min-width: 640px) 136px, 96px" className="rounded-none object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+                        ) : (
+                          <div aria-hidden="true" className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-linear-to-br from-paper to-parchment">
+                            <span className="font-serif text-[clamp(1.7rem,3.2vw,2.8rem)] leading-none text-gold-dark">{initialsFor(member.name)}</span>
+                            <span className="w-5 border-t border-gold-dark/40" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-lg leading-[1.18] text-ink capitalize [overflow-wrap:anywhere] sm:text-[1.65rem]">{member.name.toLocaleLowerCase(lang)}</h3>
+                        <p className="mt-2 text-xs font-semibold leading-relaxed tracking-[0.035em] text-gold-dark uppercase sm:text-sm">{member.role[lang]}</p>
+                        {(area || location) && <p className="mt-2 text-sm leading-relaxed text-ink-muted">{[area, location].filter(Boolean).join(' · ')}</p>}
+                        <span className="mt-3 inline-flex items-center gap-2 border-b border-transparent pb-0.5 text-sm font-medium text-ink transition-colors group-hover:border-gold-dark group-focus-visible:border-gold-dark sm:mt-4">
+                          {english ? 'View profile' : 'Ver perfil'}
+                          <ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0 text-gold-dark transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-0" />
                         </span>
-                      )}
-                      <div className="relative w-full bg-linear-to-t from-black via-black/80 to-transparent px-2 pt-16 pb-5 text-center">
-                        <h2 className="font-sans text-sm leading-tight font-extrabold text-balance text-white uppercase group-hover:text-gold group-focus-visible:text-gold [overflow-wrap:anywhere]">{member.name}</h2>
-                        <p className="mt-1 text-[0.6875rem] leading-tight font-medium text-balance text-white uppercase">{member.role[lang]}</p>
                       </div>
                     </Link>
-                  </li>
+                  </motion.li>
                 );
-              }
-              const area = data.filters.areas.find(({ id }) => id === member.area)?.[lang];
-              const location = data.filters.locations.find(({ id }) => id === member.location)?.[lang];
-              return (
-                <li key={member.id} data-area-animate="result" data-area-slot={index % 4} className="min-w-0 border-t border-line">
-                  <Link
-                    href={'/' + lang + '/directorio/' + member.id}
-                    className="group grid h-full grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)] items-center gap-4 py-5 sm:grid-cols-[minmax(6rem,8.5rem)_minmax(0,1fr)] sm:gap-6 sm:py-7 xl:grid-cols-[minmax(7rem,9.5rem)_minmax(0,1fr)]"
-                  >
-                    <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-parchment ring-1 ring-line/80">
-                      {member.image ? (
-                        <Image src={member.image} alt="" fill sizes="(min-width: 1280px) 152px, (min-width: 640px) 136px, 96px" className="rounded-none object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.025]" />
-                      ) : (
-                        <div aria-hidden="true" className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-linear-to-br from-paper to-parchment">
-                          <span className="font-serif text-[clamp(1.7rem,3.2vw,2.8rem)] leading-none text-gold-dark">{initialsFor(member.name)}</span>
-                          <span className="w-5 border-t border-gold-dark/40" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-lg leading-[1.18] text-ink capitalize [overflow-wrap:anywhere] sm:text-[1.65rem]">{member.name.toLocaleLowerCase(lang)}</h3>
-                      <p className="mt-2 text-xs font-semibold leading-relaxed tracking-[0.035em] text-gold-dark uppercase sm:text-sm">{member.role[lang]}</p>
-                      {(area || location) && <p className="mt-2 text-sm leading-relaxed text-ink-muted">{[area, location].filter(Boolean).join(' · ')}</p>}
-                      <span className="mt-3 inline-flex items-center gap-2 border-b border-transparent pb-0.5 text-sm font-medium text-ink group-hover:border-gold-dark group-focus-visible:border-gold-dark sm:mt-4">
-                        {english ? 'View profile' : 'Ver perfil'}
-                        <ArrowUpRight aria-hidden="true" size={15} strokeWidth={1.5} className="shrink-0 text-gold-dark" />
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
+              })}
+            </AnimatePresence>
           </ul>
         )}
       </div>
@@ -214,5 +266,13 @@ export default function DirectoryFilters({ data, lang, preview = false }: { data
         </div>
       )}
     </section>
+  );
+}
+
+export default function DirectoryFilters(props: { data: typeof directory; lang: Language; preview?: boolean }) {
+  return (
+    <ReducedMotionConfig>
+      <DirectoryFiltersInner {...props} />
+    </ReducedMotionConfig>
   );
 }

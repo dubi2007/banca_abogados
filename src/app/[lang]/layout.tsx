@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/playfair-display';
 import '../globals.css';
+import { AnimateUIProvider } from '@animate-ui/react/provider';
 import { SITE_ORIGIN } from '../seo';
 
 export const metadata: Metadata = {
@@ -25,7 +26,7 @@ export default async function LangLayout({
   return (
     <html lang={lang === 'en' ? 'en' : 'es'}>
       <body className="flex min-h-dvh flex-col [--site-nav-height:4.5rem] xl:[--site-nav-height:5rem]">
-        {children}
+        <AnimateUIProvider tempo={1.08}>{children}</AnimateUIProvider>
       </body>
     </html>
   );

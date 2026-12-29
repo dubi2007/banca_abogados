@@ -1,21 +1,36 @@
 'use client';
 
 import { ArrowRight, Menu, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
+import {
+  blur,
+  ReducedMotionConfig,
+  scale,
+  spring,
+  transition,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from '@animate-ui/react/utils/motion';
 import type { Language } from '../../utils/i18n';
+import { PressLink } from './MotionPrimitives';
 
 type SiteNavigationProps = {
   lang: Language;
   links: { path: string; label: string }[];
 };
 
-export default function SiteNavigation({ lang, links }: SiteNavigationProps) {
+function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
   const [expanded, setExpanded] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+  const reduce = useShouldReduceMotion();
+  const selection = useTempoTransition(spring.selection);
+  const press = useTempoTransition(spring.press);
+  const menuTransition = useTempoTransition(transition.menu);
 
   return (
     <div
@@ -52,61 +67,156 @@ export default function SiteNavigation({ lang, links }: SiteNavigationProps) {
           </span>
         </span>
       </Link>
-      <button
+
+      <motion.button
         ref={toggle}
-        className="order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-line hover:border-gold-dark hover:text-gold-dark lg:hidden"
+        className="order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-line transition-colors hover:border-gold-dark hover:text-gold-dark lg:hidden"
         type="button"
+        initial={{ transform: 'scale(1)' }}
+        whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+        transition={press}
         aria-label={lang === 'en' ? 'Menu' : 'Menú'}
         aria-expanded={expanded}
-        aria-controls="main-navigation"
+        aria-controls="main-navigation-mobile"
         onClick={() => setExpanded((open) => !open)}
       >
         {expanded ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}
-      </button>
+      </motion.button>
+
+      {/* Desktop navigation remains mounted with gliding active indicator */}
       <nav
         id="main-navigation"
         aria-label={lang === 'en' ? 'Main navigation' : 'Navegación principal'}
-        className={`${expanded ? 'block' : 'hidden'} absolute inset-x-0 top-full max-h-[calc(100dvh-var(--site-nav-height)-1px)] overflow-y-auto overscroll-contain border-y border-line bg-paper lg:static lg:ml-auto lg:block lg:max-h-none lg:overflow-visible lg:border-0`}
+        className="hidden lg:ml-auto lg:block"
       >
-        <ul className="px-5 pt-1 pb-4 sm:px-8 lg:flex lg:items-center lg:gap-3 lg:p-0 xl:gap-5">
+        <ul className="flex items-center gap-3 xl:gap-5">
           {links.map(({ path, label }) => {
             const href = `/${lang}/${path}`;
             const current = pathname === href ? 'page' : pathname.startsWith(`${href}/`) ? 'location' : undefined;
+            const isContact = path === 'contactenos';
 
             return (
               <li key={path}>
-                <Link
-                  href={href}
-                  aria-current={current}
-                  className={path === 'contactenos'
-                    ? 'mt-3 inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-gold-dark lg:mt-0 lg:px-3 xl:px-4'
-                    : 'flex min-h-11 items-center border-b border-line text-sm font-medium text-ink transition-colors hover:text-gold-dark lg:border-0 [&[aria-current]]:text-gold-dark [&[aria-current]]:underline [&[aria-current]]:underline-offset-[0.4em]'}
-                  onClick={() => setExpanded(false)}
-                >
-                  {label}
-                  {path === 'contactenos' && <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />}
-                </Link>
+                {isContact ? (
+                  <PressLink
+                    href={href}
+                    aria-current={current}
+                    className="inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-3 text-sm font-medium text-white transition-colors hover:bg-gold-dark xl:px-4"
+                  >
+                    {label}
+                    <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                  </PressLink>
+                ) : (
+                  <Link
+                    href={href}
+                    aria-current={current}
+                    className="relative flex min-h-11 items-center text-sm font-medium text-ink transition-colors hover:text-gold-dark [&[aria-current]]:text-gold-dark"
+                  >
+                    {label}
+                    {current && (
+                      <motion.span
+                        layoutId="site-nav-active"
+                        transition={selection}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-1 h-0.5 bg-gold-dark"
+                      />
+                    )}
+                  </Link>
+                )}
               </li>
             );
           })}
         </ul>
       </nav>
-      <div role="group" className="ml-auto flex shrink-0 items-center text-xs font-semibold lg:ml-0 lg:border-l lg:border-line lg:pl-2 xl:pl-4" aria-label={lang === 'en' ? 'Language' : 'Idioma'}>
-        {(['es', 'en'] as const).map((option) => (
-          <Link
-            key={option}
-            href={pathname.replace(/^\/(?:es|en)(?=\/|$)/, `/${option}`)}
-            hrefLang={option}
-            lang={option}
-            aria-label={option === 'es' ? 'Español' : 'English'}
-            aria-current={option === lang ? 'true' : undefined}
-            className="grid min-h-11 min-w-7 place-items-center text-ink-muted hover:text-gold-dark aria-current:text-gold-dark aria-current:underline aria-current:underline-offset-4"
-            onClick={() => setExpanded(false)}
+
+      {/* Mobile navigation animated menu */}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.nav
+            key="mobile-nav"
+            id="main-navigation-mobile"
+            aria-label={lang === 'en' ? 'Main navigation' : 'Navegación principal'}
+            initial={{ opacity: 0, y: reduce ? 0 : -6, filter: blur.icon }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: reduce ? 0 : -6, filter: blur.icon, transition: menuTransition }}
+            transition={menuTransition}
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--site-nav-height)-1px)] overflow-y-auto overscroll-contain border-y border-line bg-paper lg:hidden"
           >
-            {option.toUpperCase()}
-          </Link>
-        ))}
+            <ul className="px-5 pt-1 pb-4 sm:px-8">
+              {links.map(({ path, label }) => {
+                const href = `/${lang}/${path}`;
+                const current = pathname === href ? 'page' : pathname.startsWith(`${href}/`) ? 'location' : undefined;
+                const isContact = path === 'contactenos';
+
+                return (
+                  <li key={path}>
+                    {isContact ? (
+                      <PressLink
+                        href={href}
+                        aria-current={current}
+                        className="mt-3 inline-flex min-h-11 items-center gap-3 rounded-lg bg-ink px-4 text-sm font-medium text-white transition-colors hover:bg-gold-dark"
+                        onClick={() => setExpanded(false)}
+                      >
+                        {label}
+                        <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
+                      </PressLink>
+                    ) : (
+                      <Link
+                        href={href}
+                        aria-current={current}
+                        className="flex min-h-11 items-center border-b border-line text-sm font-medium text-ink transition-colors hover:text-gold-dark [&[aria-current]]:text-gold-dark [&[aria-current]]:underline [&[aria-current]]:underline-offset-[0.4em]"
+                        onClick={() => setExpanded(false)}
+                      >
+                        {label}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.nav>
+        )}
+      </AnimatePresence>
+
+      <div
+        role="group"
+        className="ml-auto flex shrink-0 items-center text-xs font-semibold lg:ml-0 lg:border-l lg:border-line lg:pl-2 xl:pl-4"
+        aria-label={lang === 'en' ? 'Language' : 'Idioma'}
+      >
+        {(['es', 'en'] as const).map((option) => {
+          const isCurrent = option === lang;
+          return (
+            <Link
+              key={option}
+              href={pathname.replace(/^\/(?:es|en)(?=\/|$)/, `/${option}`)}
+              hrefLang={option}
+              lang={option}
+              aria-label={option === 'es' ? 'Español' : 'English'}
+              aria-current={isCurrent ? 'true' : undefined}
+              className="relative grid min-h-11 min-w-7 place-items-center text-ink-muted transition-colors hover:text-gold-dark aria-current:text-gold-dark"
+              onClick={() => setExpanded(false)}
+            >
+              {option.toUpperCase()}
+              {isCurrent && (
+                <motion.span
+                  layoutId="site-lang-active"
+                  transition={selection}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1 bottom-2.5 h-0.5 bg-gold-dark"
+                />
+              )}
+            </Link>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+export default function SiteNavigation(props: SiteNavigationProps) {
+  return (
+    <ReducedMotionConfig>
+      <SiteNavigationInner {...props} />
+    </ReducedMotionConfig>
   );
 }

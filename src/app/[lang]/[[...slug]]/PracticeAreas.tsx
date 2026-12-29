@@ -8,6 +8,7 @@ import ImageWithFallback from '../../components/ImageWithFallback';
 import RelatedPracticeCarousel from '../../components/RelatedPracticeCarousel';
 import PracticeMotion from '../../components/PracticeMotion';
 import SearchAreas from '../../components/SearchAreas';
+import { CountingNumber } from '@animate-ui/react/primitives/texts/counting-number';
 
 const areasCover = '/images/headers/areas.webp';
 const fullHero = 'site-container relative flex min-h-[calc(100svh-var(--site-nav-height))] flex-col justify-end';
@@ -66,7 +67,7 @@ export default function PracticeAreas({ lang, id, subtitle }: Props) {
                 </div>
               </div>
               <p data-area-animate="hero-meta" className="hidden items-baseline gap-3 border-l border-gold/60 bg-black/40 py-2 pr-3 pl-4 text-white lg:flex">
-                <span className="font-serif text-3xl text-gold">{items.length}</span>
+                <CountingNumber number={items.length} inView className="font-serif text-3xl tabular-nums text-gold" />
                 <span className="text-sm">{english ? 'practice areas' : 'especialidades'}</span>
               </p>
             </div>
