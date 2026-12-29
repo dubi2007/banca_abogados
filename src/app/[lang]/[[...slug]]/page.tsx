@@ -20,8 +20,7 @@ import DirectoryFilters from '../../components/DirectoryFilters';
 import NewsTabs from '../../components/NewsTabs';
 import ContactForm from '../../components/ContactForm';
 import PageHero from '../../components/PageHero';
-import PracticeMotion from '../../components/PracticeMotion';
-import { PressAnchor, PressLink, Reveal, RevealGroup } from '../../components/MotionPrimitives';
+import { HeroBackdrop, PressAnchor, PressLink, Reveal, RevealGroup } from '../../components/MotionPrimitives';
 import ServiceIcon from '../../components/ServiceIcon';
 import type { Language } from '../../../utils/i18n';
 import HomePage from './HomePage';
@@ -226,55 +225,78 @@ function MemberProfile({ member, language }: { member: (typeof directory.members
   const contactHref = '/' + language + '/contactenos#consulta';
 
   return (
-    <PracticeMotion key={member.id}>
+    <div key={member.id}>
       <header className="flex min-h-[calc(100svh-var(--site-nav-height))] flex-col border-b border-line bg-parchment">
         <div className="site-container flex flex-1 flex-col py-6 sm:py-9">
-          <Link href={directoryHref} className="text-link w-fit" data-area-action="back">
-            <ArrowLeft aria-hidden="true" size={17} strokeWidth={1.5} />
-            {english ? 'Back to the directory' : 'Volver al directorio'}
-          </Link>
+          <Reveal variant="text" delay={20} inView={false} asChild>
+            <PressLink href={directoryHref} className="text-link group w-fit">
+              <ArrowLeft
+                aria-hidden="true"
+                size={17}
+                strokeWidth={1.5}
+                className="transition-transform duration-200 ease-out group-hover:-translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+              />
+              {english ? 'Back to the directory' : 'Volver al directorio'}
+            </PressLink>
+          </Reveal>
           <div className="my-auto grid items-center gap-8 py-8 md:grid-cols-[minmax(0,1fr)_minmax(13rem,20rem)] lg:gap-14 lg:py-12">
             <div className="min-w-0">
-              <p data-area-animate="hero-title" className="text-xs font-semibold tracking-[0.16em] text-gold-dark uppercase">
-                {member.role[language]}
-              </p>
-              <h1 data-area-animate="hero-title" className="mt-4 max-w-[22ch] text-[clamp(2.4rem,5.2vw,4.35rem)] leading-[1.08] capitalize [overflow-wrap:anywhere]">
+              <Reveal variant="text" delay={40} inView={false} asChild>
+                <p className="text-xs font-semibold tracking-[0.16em] text-gold-dark uppercase">
+                  {member.role[language]}
+                </p>
+              </Reveal>
+              <h1 className="mt-4 max-w-[22ch] text-[clamp(2.4rem,5.2vw,4.35rem)] leading-[1.08] capitalize [overflow-wrap:anywhere]">
                 {member.name.toLocaleLowerCase(language)}
               </h1>
-              {(area || location) && (
-                <p data-area-animate="hero-copy" className="mt-4 text-base leading-relaxed text-ink-muted sm:text-lg">
-                  {[area, location].filter(Boolean).join(' · ')}
-                </p>
-              )}
-              <div data-area-animate="hero-action" className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
-                <Link data-area-action="consult" className="inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white" href={contactHref}>
-                  {english ? 'Request a consultation' : 'Agendar una consulta'}
-                  <ArrowRight aria-hidden="true" size={17} strokeWidth={1.5} />
-                </Link>
-                {member.email && (
-                  <a className="text-link max-w-full [overflow-wrap:anywhere]" href={'mailto:' + member.email}>{member.email}</a>
+              <Reveal variant="text" delay={120} inView={false}>
+                {(area || location) && (
+                  <p className="mt-4 text-base leading-relaxed text-ink-muted sm:text-lg">
+                    {[area, location].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <PressLink
+                    className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white"
+                    href={contactHref}
+                  >
+                    {english ? 'Request a consultation' : 'Agendar una consulta'}
+                    <ArrowRight
+                      aria-hidden="true"
+                      size={17}
+                      strokeWidth={1.5}
+                      className="transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                    />
+                  </PressLink>
+                  {member.email && (
+                    <a className="text-link max-w-full [overflow-wrap:anywhere]" href={'mailto:' + member.email}>{member.email}</a>
+                  )}
+                </div>
+              </Reveal>
+            </div>
+            <Reveal variant="card" delay={140} inView={false} asChild>
+              <div className="relative aspect-[4/5] w-full max-w-[20rem] overflow-hidden rounded-xl border border-line bg-paper">
+                {member.image ? (
+                  <Image src={member.image} alt="" fill priority sizes="(min-width: 768px) 320px, (min-width: 400px) 320px, 90vw" className="rounded-none object-cover object-top" />
+                ) : (
+                  <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
+                    <span className="grid size-28 place-items-center rounded-full border border-gold-dark/35 font-serif text-4xl text-gold-dark">{initials}</span>
+                  </div>
                 )}
               </div>
-            </div>
-            <div data-area-animate="hero-copy" className="relative aspect-[4/5] w-full max-w-[20rem] overflow-hidden rounded-xl border border-line bg-paper">
-              {member.image ? (
-                <Image src={member.image} alt="" fill priority sizes="(min-width: 768px) 320px, (min-width: 400px) 320px, 90vw" className="rounded-none object-cover object-top" />
-              ) : (
-                <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
-                  <span className="grid size-28 place-items-center rounded-full border border-gold-dark/35 font-serif text-4xl text-gold-dark">{initials}</span>
-                </div>
-              )}
-            </div>
+            </Reveal>
           </div>
         </div>
       </header>
       <section aria-labelledby="member-experience" className="site-container py-12 sm:py-16">
-        <div data-area-animate="section" className="max-w-3xl border-t border-line pt-6">
-          <h2 id="member-experience" className="section-heading">{english ? 'Professional experience' : 'Experiencia profesional'}</h2>
-          <p className="mt-5 text-base leading-relaxed whitespace-pre-line sm:text-lg">{member.experience[language]}</p>
-        </div>
+        <Reveal variant="text" asChild>
+          <div className="max-w-3xl border-t border-line pt-6">
+            <h2 id="member-experience" className="section-heading">{english ? 'Professional experience' : 'Experiencia profesional'}</h2>
+            <p className="mt-5 text-base leading-relaxed whitespace-pre-line sm:text-lg">{member.experience[language]}</p>
+          </div>
+        </Reveal>
       </section>
-    </PracticeMotion>
+    </div>
   );
 }
 
@@ -286,9 +308,9 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
   const whatsappHref = buildWhatsAppHref(phone, data.whatsappMessage);
 
   return (
-    <PracticeMotion key="contact">
+    <div key="contact">
       <header className="on-dark relative isolate overflow-hidden border-b border-line bg-ink-deep text-white">
-        <div data-area-animate="hero-image" className="absolute inset-0" aria-hidden="true">
+        <HeroBackdrop>
           <Image
             src="/images/headers/contactenos.webp"
             alt=""
@@ -297,89 +319,114 @@ function ContactPage({ language, t }: { language: Language; t: typeof es }) {
             sizes="100vw"
             className="rounded-none object-cover object-[38%_20%] md:object-[center_20%]"
           />
-        </div>
+        </HeroBackdrop>
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-linear-to-t from-black/95 via-black/70 to-black/30 md:bg-linear-to-r md:from-black/92 md:via-black/72 md:to-black/25"
         />
         <div className="site-container relative flex min-h-[calc(100svh-var(--site-nav-height))] flex-col justify-end py-10 sm:py-14 lg:py-16">
           <div className="min-w-0 max-w-2xl">
-            <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
-              <span aria-hidden="true" className="w-10 border-t border-gold" />
-              {english ? 'Confidential advisory' : 'Atención confidencial'}
-            </p>
-            <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">
+            <Reveal variant="text" delay={40} inView={false} asChild>
+              <p className="flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-gold uppercase">
+                <span aria-hidden="true" className="w-10 border-t border-gold" />
+                {english ? 'Confidential advisory' : 'Atención confidencial'}
+              </p>
+            </Reveal>
+            <h1 className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">
               {data.title}
             </h1>
-            <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">
-              {data.subtitle}
-            </p>
-            <div data-area-animate="hero-action" className="mt-6 flex flex-wrap items-center gap-5">
-              <PressAnchor
-                data-area-action="down"
-                href="#consulta"
-                className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
-              >
-                {english ? 'Send an inquiry' : 'Enviar consulta'}
-                <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
-              </PressAnchor>
-              <PressAnchor
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
-              >
-                {english ? 'Direct WhatsApp' : 'WhatsApp directo'}
-                <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.6} />
-              </PressAnchor>
-            </div>
+            <Reveal variant="text" delay={110} inView={false} asChild>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">
+                {data.subtitle}
+              </p>
+            </Reveal>
+            <Reveal variant="text" delay={180} inView={false} asChild>
+              <div className="mt-6 flex flex-wrap items-center gap-5">
+                <PressAnchor
+                  href="#consulta"
+                  className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+                >
+                  {english ? 'Send an inquiry' : 'Enviar consulta'}
+                  <ArrowDown
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.6}
+                    className="transition-transform duration-200 ease-out group-hover:translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+                  />
+                </PressAnchor>
+                <PressAnchor
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+                >
+                  {english ? 'Direct WhatsApp' : 'WhatsApp directo'}
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    size={16}
+                    strokeWidth={1.6}
+                    className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-0"
+                  />
+                </PressAnchor>
+              </div>
+            </Reveal>
           </div>
         </div>
       </header>
-      <div data-area-animate="section" className="site-container grid items-start gap-6 py-10 sm:py-14 lg:grid-cols-[1fr_1.5fr] lg:gap-8">
-        <section className="card-surface p-6 sm:p-8">
-          <h2 className="text-2xl leading-tight">{english ? 'Contact information' : 'Información de contacto'}</h2>
-          <address className="mt-4 grid gap-4 text-sm not-italic">
-            <p>{data.info.address}</p>
-            <a className="text-gold-dark underline-offset-4 hover:underline" href={`tel:+${phoneNumber}`}>
-              <span className="mr-2 text-xs font-semibold">{t['contact.label.phone']}</span>
-              {phone}
-            </a>
-            <a className="text-gold-dark underline-offset-4 hover:underline [overflow-wrap:anywhere]" href={`mailto:${email}`}>{email}</a>
-          </address>
-          <a
-            className="button-primary mt-5"
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            WhatsApp
-            <ArrowUpRight aria-hidden="true" size={16} />
-          </a>
-          <nav aria-labelledby="contact-socials" className="mt-6 border-t border-line pt-5">
-            <h3 id="contact-socials" className="font-sans text-sm font-semibold">
-              {english ? 'Social media' : 'Redes sociales'}
-            </h3>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {socials.map(({ label, href }) => (
-                <li key={label}>
-                  <a
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {label}
-                    <ArrowUpRight aria-hidden="true" size={14} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </section>
-        <ContactForm language={language} labels={data.form} whatsappPhone={phone} />
+      <div className="site-container grid items-start gap-6 py-10 sm:py-14 lg:grid-cols-[1fr_1.5fr] lg:gap-8">
+        <RevealGroup variant="card" holdDelay={100} asChild>
+          <section className="card-surface p-6 sm:p-8">
+            <h2 className="text-2xl leading-tight">{english ? 'Contact information' : 'Información de contacto'}</h2>
+            <address className="mt-4 grid gap-4 text-sm not-italic">
+              <p>{data.info.address}</p>
+              <a className="text-gold-dark underline-offset-4 hover:underline" href={`tel:+${phoneNumber}`}>
+                <span className="mr-2 text-xs font-semibold">{t['contact.label.phone']}</span>
+                {phone}
+              </a>
+              <a className="text-gold-dark underline-offset-4 hover:underline [overflow-wrap:anywhere]" href={`mailto:${email}`}>{email}</a>
+            </address>
+            <PressAnchor
+              className="button-primary group mt-5"
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp
+              <ArrowUpRight
+                aria-hidden="true"
+                size={16}
+                className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-0"
+              />
+            </PressAnchor>
+            <nav aria-labelledby="contact-socials" className="mt-6 border-t border-line pt-5">
+              <h3 id="contact-socials" className="font-sans text-sm font-semibold">
+                {english ? 'Social media' : 'Redes sociales'}
+              </h3>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {socials.map(({ label, href }) => (
+                  <li key={label}>
+                    <PressAnchor
+                      className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-medium text-gold-dark transition-colors hover:border-gold-dark hover:text-ink"
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label}
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        size={14}
+                        className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-0"
+                      />
+                    </PressAnchor>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </section>
+          <ContactForm language={language} labels={data.form} whatsappPhone={phone} />
+        </RevealGroup>
       </div>
-    </PracticeMotion>
+    </div>
   );
 }
 
@@ -390,8 +437,10 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
   return (
     <>
       <header className="on-dark relative isolate flex min-h-[calc(100svh-var(--site-nav-height))] flex-col items-center justify-center overflow-hidden bg-ink-deep px-6 pt-12 pb-24 text-center">
-        <Image src="/images/estudio/sala-directorio.webp" alt="" fill priority sizes="100vw"
-          className="-z-20 rounded-none object-cover object-[center_44%]" />
+        <HeroBackdrop className="absolute inset-0 -z-20">
+          <Image src="/images/estudio/sala-directorio.webp" alt="" fill priority sizes="100vw"
+            className="rounded-none object-cover object-[center_44%]" />
+        </HeroBackdrop>
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-b from-black/75 via-black/55 to-black/80" />
         <Reveal variant="text" delay={40} inView={false} asChild>
           <p className="mb-4 text-xs font-semibold tracking-[0.16em] text-gold uppercase">
@@ -402,11 +451,15 @@ function AboutPage({ language, t }: { language: Language; t: typeof es }) {
           {t['header.subtitle.about']}
         </h1>
         <Reveal variant="text" delay={150} inView={false} asChild>
-          <a href="#quienes-somos"
-            className="absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
+          <PressAnchor href="#quienes-somos"
+            className="group absolute bottom-0 flex min-h-14 w-[85%] max-w-md items-center justify-center gap-3 border border-b-0 border-white/70 bg-black/20 text-xs font-semibold tracking-widest text-white uppercase transition-colors hover:bg-black/50 focus-visible:outline-gold">
             {language === 'en' ? 'Who we are' : 'Quiénes somos'}
-            <ArrowDown aria-hidden="true" size={15} />
-          </a>
+            <ArrowDown
+              aria-hidden="true"
+              size={15}
+              className="transition-transform duration-200 ease-out group-hover:translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+            />
+          </PressAnchor>
         </Reveal>
       </header>
 
@@ -462,79 +515,115 @@ function OfficeList({ language }: { language: Language }) {
   const contactHref = '/' + language + '/contactenos#consulta';
 
   return (
-    <PracticeMotion key="offices">
+    <div key="offices">
       <header className="on-dark relative isolate overflow-hidden bg-ink-deep text-white">
-        <div data-area-animate="hero-image" className="absolute inset-0" aria-hidden="true">
+        <HeroBackdrop>
           <Image src="/images/estudio/sala-conferencias.webp" alt="" fill priority sizes="100vw" className="rounded-none object-cover object-center" />
-        </div>
+        </HeroBackdrop>
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-black/95 via-black/65 to-black/25 md:bg-linear-to-r md:from-black/90 md:via-black/65 md:to-black/25" />
         <div className="site-container relative flex min-h-[calc(100svh-var(--site-nav-height))] flex-col items-start justify-end py-10 sm:py-14 lg:py-16">
-          <p data-area-animate="hero-title" className="flex items-center gap-3 text-xs font-semibold tracking-[0.17em] text-gold uppercase">
-            <span aria-hidden="true" className="w-10 border-t border-gold" />
-            {english ? 'Where to find us' : 'Dónde encontrarnos'}
-          </p>
-          <h1 data-area-animate="hero-title" className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">{data.title}</h1>
-          <p data-area-animate="hero-copy" className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">{data.subtitle}</p>
-          <div data-area-animate="hero-action" className="mt-5">
-            <a data-area-action="down" href="#office-locations" className="inline-flex min-h-11 items-center gap-2.5 border-b border-gold text-sm font-semibold text-white hover:text-gold">
-              {english ? 'See locations' : 'Ver ubicaciones'}
-              <ArrowDown aria-hidden="true" size={16} strokeWidth={1.5} />
-            </a>
-          </div>
+          <Reveal variant="text" delay={40} inView={false} asChild>
+            <p className="flex items-center gap-3 text-xs font-semibold tracking-[0.17em] text-gold uppercase">
+              <span aria-hidden="true" className="w-10 border-t border-gold" />
+              {english ? 'Where to find us' : 'Dónde encontrarnos'}
+            </p>
+          </Reveal>
+          <h1 className="mt-4 text-[clamp(2.65rem,6vw,5rem)] leading-[1.05] text-white">{data.title}</h1>
+          <Reveal variant="text" delay={110} inView={false} asChild>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white/95 sm:text-lg">{data.subtitle}</p>
+          </Reveal>
+          <Reveal variant="text" delay={180} inView={false} asChild>
+            <div className="mt-5">
+              <PressAnchor
+                href="#office-locations"
+                className="group inline-flex min-h-11 items-center gap-2.5 border-b border-gold text-sm font-semibold text-white transition-colors hover:text-gold"
+              >
+                {english ? 'See locations' : 'Ver ubicaciones'}
+                <ArrowDown
+                  aria-hidden="true"
+                  size={16}
+                  strokeWidth={1.5}
+                  className="transition-transform duration-200 ease-out group-hover:translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+                />
+              </PressAnchor>
+            </div>
+          </Reveal>
         </div>
       </header>
 
       <OfficeCarousel lang={language} />
       <section aria-labelledby="office-contact" className="site-container py-12 sm:py-16">
-        <div data-area-animate="section" className="mb-8 max-w-2xl">
-          <h2 id="office-contact" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Locations and contact details' : 'Ubicaciones y contacto'}</h2>
-          <p className="mt-3 text-base leading-relaxed">{english ? 'Contact either office to arrange a visit or consultation.' : 'Comuníquese con la sede de su preferencia para coordinar una visita o consulta.'}</p>
-        </div>
+        <Reveal variant="text" asChild>
+          <div className="mb-8 max-w-2xl">
+            <h2 id="office-contact" className="section-heading scroll-mt-[calc(var(--site-nav-height)+1rem)]">{english ? 'Locations and contact details' : 'Ubicaciones y contacto'}</h2>
+            <p className="mt-3 text-base leading-relaxed">{english ? 'Contact either office to arrange a visit or consultation.' : 'Comuníquese con la sede de su preferencia para coordinar una visita o consulta.'}</p>
+          </div>
+        </Reveal>
         <div className="grid gap-8 md:grid-cols-2 xl:gap-14">
-          {data.items.map(({ city, country, address, phone, email }, index) => {
-            const directions = new URL('https://www.google.com/maps/dir/');
-            directions.searchParams.set('api', '1');
-            directions.searchParams.set('destination', address);
-            return (
-              <article key={city} data-area-animate="result" data-area-slot={index} className="flex min-w-0 flex-col border-t border-gold-dark/55 pt-6 pb-2">
-                <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-gold-dark uppercase">
-                  <MapPin aria-hidden="true" size={16} strokeWidth={1.6} />
-                  {country}
-                </p>
-                <h3 className="mt-3 text-[clamp(1.9rem,4vw,3rem)] leading-tight">{city}</h3>
-                <address className="mt-4 flex flex-1 flex-col gap-4 text-base leading-relaxed not-italic text-ink-muted">
-                  <p className="max-w-md text-ink">{address}</p>
-                  <div className="grid gap-y-3 border-t border-line pt-4 sm:grid-cols-2 sm:gap-x-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-ink">{english ? 'Phone' : 'Teléfono'}</p>
-                      <a className="text-link mt-0.5" href={'tel:' + phone.replace(/[^+\d]/g, '')}>{phone}</a>
+          <RevealGroup variant="card" holdDelay={100} asChild>
+            {data.items.map(({ city, country, address, phone, email }) => {
+              const directions = new URL('https://www.google.com/maps/dir/');
+              directions.searchParams.set('api', '1');
+              directions.searchParams.set('destination', address);
+              return (
+                <article key={city} className="flex min-w-0 flex-col border-t border-gold-dark/55 pt-6 pb-2">
+                  <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-gold-dark uppercase">
+                    <MapPin aria-hidden="true" size={16} strokeWidth={1.6} />
+                    {country}
+                  </p>
+                  <h3 className="mt-3 text-[clamp(1.9rem,4vw,3rem)] leading-tight">{city}</h3>
+                  <address className="mt-4 flex flex-1 flex-col gap-4 text-base leading-relaxed not-italic text-ink-muted">
+                    <p className="max-w-md text-ink">{address}</p>
+                    <div className="grid gap-y-3 border-t border-line pt-4 sm:grid-cols-2 sm:gap-x-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">{english ? 'Phone' : 'Teléfono'}</p>
+                        <a className="text-link mt-0.5" href={'tel:' + phone.replace(/[^+\d]/g, '')}>{phone}</a>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink">{english ? 'Email' : 'Correo'}</p>
+                        <a className="text-link mt-0.5 max-w-full [overflow-wrap:anywhere]" href={'mailto:' + email}>{email}</a>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-ink">{english ? 'Email' : 'Correo'}</p>
-                      <a className="text-link mt-0.5 max-w-full [overflow-wrap:anywhere]" href={'mailto:' + email}>{email}</a>
-                    </div>
-                  </div>
-                </address>
-                <a data-area-action="map" className="mt-5 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md border border-line bg-parchment px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-gold-dark hover:text-gold-dark" href={directions.href}>
-                  {english ? 'Get directions' : 'Cómo llegar'}
-                  <ArrowUpRight aria-hidden="true" size={17} strokeWidth={1.5} />
-                </a>
-              </article>
-            );
-          })}
+                  </address>
+                  <PressAnchor
+                    className="group mt-5 inline-flex min-h-11 w-fit items-center gap-2.5 rounded-md border border-line bg-parchment px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-gold-dark hover:text-gold-dark"
+                    href={directions.href}
+                  >
+                    {english ? 'Get directions' : 'Cómo llegar'}
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      size={17}
+                      strokeWidth={1.5}
+                      className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-0"
+                    />
+                  </PressAnchor>
+                </article>
+              );
+            })}
+          </RevealGroup>
         </div>
       </section>
 
       <section className="border-y border-line bg-parchment">
-        <div data-area-animate="section" className="site-container flex flex-wrap items-center justify-between gap-5 py-8">
-          <h2 className="text-2xl leading-tight">{english ? 'Would you like to arrange a consultation?' : '¿Desea coordinar una consulta?'}</h2>
-          <Link data-area-action="consult" href={contactHref} className="inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white">
-            {english ? 'Contact the firm' : 'Contactar al estudio'}
-            <ArrowRight aria-hidden="true" size={17} strokeWidth={1.5} />
-          </Link>
-        </div>
+        <Reveal variant="text" asChild>
+          <div className="site-container flex flex-wrap items-center justify-between gap-5 py-8">
+            <h2 className="text-2xl leading-tight">{english ? 'Would you like to arrange a consultation?' : '¿Desea coordinar una consulta?'}</h2>
+            <PressLink
+              href={contactHref}
+              className="group inline-flex min-h-11 items-center gap-2.5 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-ink hover:text-white"
+            >
+              {english ? 'Contact the firm' : 'Contactar al estudio'}
+              <ArrowRight
+                aria-hidden="true"
+                size={17}
+                strokeWidth={1.5}
+                className="transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+              />
+            </PressLink>
+          </div>
+        </Reveal>
       </section>
-    </PracticeMotion>
+    </div>
   );
 }
 
@@ -547,26 +636,38 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
     <>
       <PageHero title={data.title} subtitle={data.subtitle} image="/images/headers/productos-legales.webp">
         <PressLink
-          className="inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
+          className="group inline-flex min-h-11 items-center gap-3 rounded-md bg-gold px-5 py-2.5 text-sm font-semibold text-ink-deep transition-colors hover:bg-white focus-visible:outline-white"
           href={`/${language}/contactenos#consulta`}
         >
           {contactLabel}
-          <ArrowRight aria-hidden="true" size={17} strokeWidth={1.6} />
+          <ArrowRight
+            aria-hidden="true"
+            size={17}
+            strokeWidth={1.6}
+            className="transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+          />
         </PressLink>
         <PressAnchor
           href="#productos-lista"
-          className="inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
+          className="group inline-flex min-h-11 items-center gap-2 border-b border-gold/80 px-1 text-sm font-semibold text-white transition-colors hover:border-white hover:text-gold"
         >
           {english ? 'View products' : 'Ver productos'}
-          <ArrowDown aria-hidden="true" size={16} strokeWidth={1.6} />
+          <ArrowDown
+            aria-hidden="true"
+            size={16}
+            strokeWidth={1.6}
+            className="transition-transform duration-200 ease-out group-hover:translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+          />
         </PressAnchor>
       </PageHero>
       <div id="productos-lista" className="site-container scroll-mt-[calc(var(--site-nav-height)+1rem)] py-10 sm:py-14">
-        <div aria-hidden="true" className={`hidden px-7 pb-3 text-xs font-medium tracking-wider text-ink-muted uppercase md:grid ${columns}`}>
-          <span>{english ? 'Product' : 'Producto'}</span>
-          <span>{english ? 'Scope' : 'Alcance'}</span>
-          <span className="text-right">{english ? 'Engagement' : 'Contratación'}</span>
-        </div>
+        <Reveal variant="text" asChild>
+          <div aria-hidden="true" className={`hidden px-7 pb-3 text-xs font-medium tracking-wider text-ink-muted uppercase md:grid ${columns}`}>
+            <span>{english ? 'Product' : 'Producto'}</span>
+            <span>{english ? 'Scope' : 'Alcance'}</span>
+            <span className="text-right">{english ? 'Engagement' : 'Contratación'}</span>
+          </div>
+        </Reveal>
         <ul className="grid gap-3">
           <RevealGroup variant="card" holdDelay={70} asChild>
             {data.items.map(({ title, description, price, priceOnRequest, icon }) => (
@@ -578,14 +679,19 @@ function LegalProducts({ language, contactLabel }: { language: Language; contact
                 <p className="pl-8 text-sm leading-relaxed md:pt-1 md:pl-0">{description}</p>
                 <div className="pl-8 text-sm md:pt-1 md:pl-0 md:text-right">
                   {priceOnRequest ? (
-                    <Link
+                    <PressLink
                       href={`/${language}/contactenos`}
                       aria-label={english ? `Contact us about ${title}` : `Consultar por ${title}`}
-                      className="inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 transition-colors hover:text-ink md:min-h-6"
+                      className="group inline-flex min-h-11 items-center gap-1.5 text-gold-dark underline underline-offset-4 transition-colors hover:text-ink md:min-h-6"
                     >
                       {price}
-                      <ArrowRight aria-hidden="true" size={15} strokeWidth={1.5} />
-                    </Link>
+                      <ArrowRight
+                        aria-hidden="true"
+                        size={15}
+                        strokeWidth={1.5}
+                        className="transition-transform duration-200 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                      />
+                    </PressLink>
                   ) : <p className="font-medium text-ink">{price}</p>}
                 </div>
               </li>

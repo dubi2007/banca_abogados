@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import ImageWithFallback from './ImageWithFallback';
-import { Reveal } from './MotionPrimitives';
+import { HeroBackdrop, Reveal } from './MotionPrimitives';
 
 type Props = {
   title: string;
@@ -23,13 +23,13 @@ export default function PageHero({ title, subtitle, image, fallbackImage, childr
 
     return (
       <header className="on-dark relative isolate overflow-hidden border-b border-line bg-ink-deep text-white">
-        <div className="absolute inset-0" aria-hidden="true">
+        <HeroBackdrop>
           {fallbackImage ? (
             <ImageWithFallback src={image} fallbackSrc={fallbackImage} {...imageProps} />
           ) : (
             <Image src={image} {...imageProps} />
           )}
-        </div>
+        </HeroBackdrop>
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-linear-to-t from-black/95 via-black/70 to-black/30 md:bg-linear-to-r md:from-black/92 md:via-black/72 md:to-black/25"

@@ -3,6 +3,7 @@
 import { Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number';
 import {
   ReducedMotionConfig,
   scale,
@@ -13,6 +14,7 @@ import {
 } from '@animate-ui/react/utils/motion';
 import type { AreaItem } from '../../types';
 import type { Language } from '../../utils/i18n';
+import { Reveal, ScrollRevealItem } from './MotionPrimitives';
 import PracticeAreaLink from './PracticeAreaLink';
 
 type Props = {
@@ -65,46 +67,51 @@ function SearchAreasInner({ items, lang, placeholder }: Props) {
 
   return (
     <div>
-      <div data-area-animate="section" className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
-        <div role="search" aria-label={label} className="min-w-0 w-full sm:max-w-lg">
-          <label htmlFor="practice-search" className="mb-2 block text-sm font-semibold text-ink">{label}</label>
-          <div className="relative">
-            <Search aria-hidden="true" size={18} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gold-dark" />
-            <input
-              ref={field}
-              id="practice-search"
-              type="search"
-              aria-controls="practice-results"
-              className="min-h-12 w-full rounded-md border border-line bg-parchment py-3 pr-12 pl-11 text-base text-ink placeholder:text-ink-muted [&::-webkit-search-cancel-button]:appearance-none"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={placeholder}
-            />
-            <AnimatePresence initial={false}>
-              {query && (
-                <motion.button
-                  key="clear-search"
-                  type="button"
-                  aria-label={english ? 'Clear search' : 'Limpiar búsqueda'}
-                  initial={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)' }}
-                  animate={{ opacity: 1, transform: 'scale(1)' }}
-                  exit={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)', transition: fade }}
-                  whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
-                  transition={{ ...press, opacity: fade }}
-                  className="absolute inset-y-0 right-0 grid min-w-11 cursor-pointer place-items-center text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-4px]"
-                  onClick={() => {
-                    setQuery('');
-                    field.current?.focus();
-                  }}
-                >
-                  <X aria-hidden="true" size={18} />
-                </motion.button>
-              )}
-            </AnimatePresence>
+      <Reveal variant="text" delay={60}>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-5">
+          <div role="search" aria-label={label} className="min-w-0 w-full sm:max-w-lg">
+            <label htmlFor="practice-search" className="mb-2 block text-sm font-semibold text-ink">{label}</label>
+            <div className="relative">
+              <Search aria-hidden="true" size={18} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gold-dark" />
+              <input
+                ref={field}
+                id="practice-search"
+                type="search"
+                aria-controls="practice-results"
+                className="min-h-12 w-full rounded-md border border-line bg-parchment py-3 pr-12 pl-11 text-base text-ink placeholder:text-ink-muted [&::-webkit-search-cancel-button]:appearance-none"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={placeholder}
+              />
+              <AnimatePresence initial={false}>
+                {query && (
+                  <motion.button
+                    key="clear-search"
+                    type="button"
+                    aria-label={english ? 'Clear search' : 'Limpiar búsqueda'}
+                    initial={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)' }}
+                    animate={{ opacity: 1, transform: 'scale(1)' }}
+                    exit={{ opacity: 0, transform: reduce ? 'scale(1)' : 'scale(0.8)', transition: fade }}
+                    whileTap={{ transform: reduce ? 'scale(1)' : `scale(${scale.press})` }}
+                    transition={{ ...press, opacity: fade }}
+                    className="absolute inset-y-0 right-0 grid min-w-11 cursor-pointer place-items-center text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-4px]"
+                    onClick={() => {
+                      setQuery('');
+                      field.current?.focus();
+                    }}
+                  >
+                    <X aria-hidden="true" size={18} />
+                  </motion.button>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
+          <p role="status" aria-atomic="true" className="inline-flex items-baseline gap-1.5 pb-1 text-sm tabular-nums">
+            <SlidingNumber number={results.length} initiallyStable className="tabular-nums" />
+            <span>{resultLabel}</span>
+          </p>
         </div>
-        <p role="status" aria-atomic="true" className="pb-1 text-sm tabular-nums">{results.length} {resultLabel}</p>
-      </div>
+      </Reveal>
       {results.length === 0 ? (
         <motion.p
           key="no-practice-results"
@@ -119,7 +126,7 @@ function SearchAreasInner({ items, lang, placeholder }: Props) {
       ) : (
         <ul id="practice-results" className="grid border-b border-line md:grid-cols-2 md:gap-x-10">
           <AnimatePresence mode="popLayout" initial={false}>
-            {results.map(({ id, title, description }) => (
+            {results.map(({ id, title, description }, index) => (
               <motion.li
                 key={id}
                 layout
@@ -129,13 +136,15 @@ function SearchAreasInner({ items, lang, placeholder }: Props) {
                 transition={{ ...reflow, opacity: fade }}
                 className="min-w-0 border-t border-line"
               >
-                <PracticeAreaLink
-                  href={'/' + lang + '/areas/' + id}
-                  title={title}
-                  description={description}
-                  heading="h3"
-                  variant="editorial"
-                />
+                <ScrollRevealItem delay={(index % 2) * 0.08}>
+                  <PracticeAreaLink
+                    href={'/' + lang + '/areas/' + id}
+                    title={title}
+                    description={description}
+                    heading="h3"
+                    variant="editorial"
+                  />
+                </ScrollRevealItem>
               </motion.li>
             ))}
           </AnimatePresence>

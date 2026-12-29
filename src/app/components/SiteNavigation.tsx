@@ -140,6 +140,7 @@ function SiteNavigationInner({ lang, links }: SiteNavigationProps) {
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: reduce ? 0 : -6, filter: blur.icon, transition: menuTransition }}
             transition={menuTransition}
+            data-lenis-prevent
             className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--site-nav-height)-1px)] overflow-y-auto overscroll-contain border-y border-line bg-paper lg:hidden"
           >
             <ul className="px-5 pt-1 pb-4 sm:px-8">

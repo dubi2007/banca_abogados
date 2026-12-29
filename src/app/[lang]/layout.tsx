@@ -26,7 +26,7 @@ export default async function LangLayout({
   return (
     <html lang={lang === 'en' ? 'en' : 'es'}>
       <body className="flex min-h-dvh flex-col [--site-nav-height:4.5rem] xl:[--site-nav-height:5rem]">
-        <AnimateUIProvider tempo={1.08}>{children}</AnimateUIProvider>
+        <AnimateUIProvider tempo={1.25}>{children}</AnimateUIProvider>
       </body>
     </html>
   );

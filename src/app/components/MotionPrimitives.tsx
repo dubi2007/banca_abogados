@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { motion, type HTMLMotionProps } from 'motion/react';
+import { motion, useScroll, useTransform, type HTMLMotionProps } from 'motion/react';
 import { Effect, Effects, type EffectProps } from '@animate-ui/react/primitives/effects/effect';
 import {
+  blur,
   ReducedMotionConfig,
   scale,
   spring,
+  transition,
   useShouldReduceMotion,
   useTempoTransition,
 } from '@animate-ui/react/utils/motion';
@@ -33,18 +35,21 @@ export function Reveal({
   delay = 0,
   inView = true,
   inViewOnce = true,
-  inViewMargin = '-24px',
+  inViewMargin = '-20px',
   asChild = false,
   className,
 }: RevealProps) {
-  const blurAmount = variant === 'card' ? 4 : 2;
+  const revealTransition = useTempoTransition(spring.dialog);
+  const blurAmount = variant === 'card' ? 6 : 4;
+  const slideOffset = variant === 'card' ? 28 : 20;
   const shared = {
     delay,
     inView,
     inViewOnce,
     inViewMargin,
+    transition: revealTransition,
     fade: true,
-    slide: { direction: 'up' as const, offset: 16 },
+    slide: { direction: 'up' as const, offset: slideOffset },
     blur: { initialBlur: blurAmount, blur: 0 },
     className,
   };
@@ -76,22 +81,25 @@ export function RevealGroup({
   children,
   variant = 'card',
   delay = 0,
-  holdDelay = 80,
+  holdDelay = 95,
   inView = true,
   inViewOnce = true,
-  inViewMargin = '-24px',
+  inViewMargin = '-20px',
   asChild = false,
   className,
 }: RevealGroupProps) {
-  const blurAmount = variant === 'card' ? 4 : 2;
+  const revealTransition = useTempoTransition(spring.dialog);
+  const blurAmount = variant === 'card' ? 6 : 4;
+  const slideOffset = variant === 'card' ? 28 : 20;
   const shared = {
     delay,
     holdDelay,
     inView,
     inViewOnce,
     inViewMargin,
+    transition: revealTransition,
     fade: true,
-    slide: { direction: 'up' as const, offset: 16 },
+    slide: { direction: 'up' as const, offset: slideOffset },
     blur: { initialBlur: blurAmount, blur: 0 },
     className,
   };
@@ -105,6 +113,81 @@ export function RevealGroup({
   }
 
   return <Effects {...shared}>{children}</Effects>;
+}
+
+type HeroBackdropProps = {
+  children: React.ReactNode;
+  className?: string;
+};
+
+function HeroBackdropInner({ children, className = 'absolute inset-0' }: HeroBackdropProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const reduce = useShouldReduceMotion();
+  const settleTransition = useTempoTransition(spring.dialog);
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start start', 'end start'],
+  });
+  const y = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
+
+  return (
+    <div ref={ref} aria-hidden="true" className={`pointer-events-none overflow-hidden ${className}`}>
+      <motion.div
+        className="absolute -inset-y-[8%] inset-x-0"
+        initial={{ scale: reduce ? 1 : 1.06 }}
+        animate={{ scale: 1 }}
+        transition={settleTransition}
+        style={{ y: reduce ? 0 : y }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+export function HeroBackdrop(props: HeroBackdropProps) {
+  return (
+    <ReducedMotionConfig>
+      <HeroBackdropInner {...props} />
+    </ReducedMotionConfig>
+  );
+}
+
+type ScrollRevealItemProps = {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+};
+
+function ScrollRevealItemInner({ children, delay = 0, className }: ScrollRevealItemProps) {
+  const reduce = useShouldReduceMotion();
+  const revealTransition = useTempoTransition(spring.dialog);
+  const fadeTransition = useTempoTransition(transition.reveal);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: reduce ? 0 : 22, filter: blur.surface }}
+      whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{
+        ...revealTransition,
+        opacity: { ...fadeTransition, delay },
+        filter: { ...fadeTransition, delay },
+        delay,
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function ScrollRevealItem(props: ScrollRevealItemProps) {
+  return (
+    <ReducedMotionConfig>
+      <ScrollRevealItemInner {...props} />
+    </ReducedMotionConfig>
+  );
 }
 
 type PressLinkProps = React.ComponentProps<typeof MotionLink>;

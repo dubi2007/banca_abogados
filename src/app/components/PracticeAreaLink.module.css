@@ -63,7 +63,7 @@
 .featured:is(:hover, :focus-visible) {
   z-index: 1;
   border-color: var(--color-gold);
-  transform: scale(1.035);
+  transform: translateY(-4px);
   box-shadow: 0 10px 36px rgb(0 0 0 / 12%);
 }
 
