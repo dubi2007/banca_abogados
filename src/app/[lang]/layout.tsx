@@ -4,6 +4,7 @@ import '@fontsource-variable/playfair-display';
 import '../globals.css';
 import { AnimateUIProvider } from '@animate-ui/react/provider';
 import { SITE_ORIGIN } from '../seo';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
@@ -27,6 +28,7 @@ export default async function LangLayout({
     <html lang={lang === 'en' ? 'en' : 'es'}>
       <body className="flex min-h-dvh flex-col [--site-nav-height:4.5rem] xl:[--site-nav-height:5rem]">
         <AnimateUIProvider tempo={1.25}>{children}</AnimateUIProvider>
+        <Analytics />
       </body>
     </html>
   );
